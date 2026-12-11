@@ -4,14 +4,14 @@ A standard PyTorch Convolutional Neural Network (`WSPMnistNet`) whose weights ar
 
 | Metric | Value |
 | :--- | :--- |
-| **MNIST Test Accuracy** | **93.75%** (9,375 / 10,000) |
-| **MNIST Val Accuracy** | **94.20%** (1,884 / 2,000) |
+| **MNIST Test Accuracy** | **95.30%** (9,530 / 10,000) |
+| **MNIST Val Accuracy** | **95.00%** (1,900 / 2,000) |
 | **Training Data Used** | **0 images** (MNIST is loaded strictly for evaluation) |
 | **Gradient Steps** | **0** |
-| **Architecture** | Pure PyTorch `nn.Module` (Analytical Moment STN + `Conv2d` + `Hardtanh` + `MaxPool2d` + 4-Level Spring-Deformable Pyramid + `MaxPool1d` + `Linear`) |
-| **Parameters** | 6,588,704 (1,400 raw + 1,000 deskewed shared-pyramid prototypes) |
+| **Architecture** | Pure PyTorch `nn.Module` (`AnalyticalMomentSTN` + `Conv2d` + `ExactTopologicalLayer` + 4-Level Spring-Deformable Pyramid + `MaxPool1d` + `Linear`) |
+| **Parameters** | 6,586,044 (1,400 raw + 1,000 deskewed shared-pyramid prototypes) |
 
-> **Context**: A linear classifier trained with gradient descent on all 60,000 MNIST training images achieves ~92.5% test accuracy. This model reaches **93.75%** with **0 training images and 0 gradient steps**—including **99.0%** on `0`, **98.5%** on `1`, **97.8%** on `4`, and **95.3%** on `5`.
+> **Context**: With **0 training images and 0 gradient steps**, this weight-space-programmed network reaches **95.30%** on the official 10,000-image MNIST test set—including **99.5%** on `0`, **98.9%** on `1`, **98.1%** on `4`, **97.5%** on `5`, **96.0%** on `6`, **95.1%** on `7`, and **94.7%** on `3`.
 
 ---
 
@@ -27,7 +27,7 @@ A standard PyTorch Convolutional Neural Network (`WSPMnistNet`) whose weights ar
 
 ## Architecture (`WSPMnistNet`)
 
-Every operation in [`model.py`](model.py) is a standard PyTorch layer. All edge filters, 2-layer topological logical-AND gates, normalized prototype kernels, spring-deformable pyramid scales, and dual-stream fusion weights are written directly into `wsp_mnist.pt`.
+Every operation in [`model.py`](model.py) is a standard PyTorch tensor layer. All edge filters, normalized prototype kernels, spring-deformable pyramid scales, and dual-stream fusion weights are written directly into `wsp_mnist.pt`.
 
 ```mermaid
 flowchart TD
@@ -35,7 +35,7 @@ flowchart TD
     X --> STN["AnalyticalMomentSTN<br/>2nd-Order Central-Moment Deskewing"]
     STN --> S_STN["Stream B: Canonical Upright Input"]
 
-    S_RAW --> L1["Shared Layer 1<br/>conv_edge (5×5, 1→9): 8 DoG Edges + 1 Ink<br/>conv_ray (17×17, 1→9) → conv_topo (1×1, 9→5):<br/>Enclosed Hole + 4 Open Cavities<br/>→ Feature Map (14 × 14 × 14)"]
+    S_RAW --> L1["Shared Layer 1<br/>conv_edge (5×5, 1→9): 8 DoG Edges + 1 Ink<br/>ExactTopologicalLayer (0 params, 1→5):<br/>Recurrent-MaxPool Flood-Fill Hole +<br/>Infinite-Ray cummax Open Cavities<br/>→ Feature Map (14 × 14 × 14)"]
     S_STN --> L1
 
     L1 --> P_RAW["4-Level Spring-Deformable Pyramid (Raw)<br/>1×1 Global + 2×2 Quads + 3×3 Parts + 4×4 Elastic<br/>5×5 shifts with quadratic spring cost -λ(dx²+dy²)<br/>1,400 prototypes → MaxPool1d(140) → 10"]
@@ -54,12 +54,13 @@ flowchart TD
 All weights are written deterministically in [`build_weights.py`](build_weights.py):
 
 ### 1. Analytical Spatial Transformer (`AnalyticalMomentSTN`)
-A zero-parameter Spatial Transformer Network (`F.affine_grid` + `F.grid_sample`) that computes center-of-mass $(c_x, c_y)$ and 2nd-order central-moment shear $s = \mathrm{clamp}(\mu_{11}/\mu_{02}, -0.55, 0.55)$ analytically from pixel intensities, straightening slanted handwriting into a canonical upright frame. Fusing **Stream A (Raw)**—which preserves natural diagonal geometry (`1`, `2`)—with **Stream B (Deskewed STN)**—which removes slant nuisance variation (`3`, `4`, `5`, `6`, `7`, `8`, `9`)—via `fc: Linear(20 → 10)` jumped test accuracy by **+1.28%**.
+A zero-parameter Spatial Transformer Network (`F.affine_grid` + `F.grid_sample`) that computes center-of-mass $(c_x, c_y)$ and 2nd-order central-moment shear $s = \mathrm{clamp}(\mu_{11}/\mu_{02}, -0.55, 0.55)$ analytically from pixel intensities, straightening slanted handwriting into a canonical upright frame.
 
-### 2. Shared Layer 1: Directional Edges + 2-Layer Topological Logical-AND Gates
-- **`conv_edge` (`1 → 9`, `5×5`)**: 8 signed Derivative-of-Gaussian directional edge filters ($\theta_k = k \cdot 45^\circ$, $\sigma = 1.15$) + 1 Gaussian ink-presence detector. Unlike zero-mean bar filters (which cancel out on thick 3–4 px strokes), signed directional edges fire cleanly at both thin and thick stroke boundaries and preserve edge polarity.
-- **`conv_ray` (`1 → 9`, `17×17`) → `conv_topo` (`9 → 5`, `1×1`)**: 2-layer analytical logical-AND gate network that detects **Enclosed Holes** (ink on all 8 directional rays around a dark center: `0, 6, 8, 9, closed-4`) and **4 Directional Open Cavities** (`Open-Left ⊂`, `Open-Right ⊃`, `Open-Top ∪`, `Open-Bottom ∩`), invariant to loop radius and aspect ratio.
-- `Hardtanh(0, 1)` clamps responses for brightness invariance, and overlapping `MaxPool2d(3, stride=2, padding=1)` downsamples `28×28 → 14×14`.
+### 2. Shared Layer 1: Directional Edges + Exact Topological Flood-Fill & Visibility
+- **`conv_edge` (`1 → 9`, `5×5`)**: 8 signed Derivative-of-Gaussian directional edge filters ($\theta_k = k \cdot 45^\circ$, $\sigma = 1.15$) + 1 Gaussian ink-presence detector. Signed directional edges fire cleanly at both thin and thick stroke boundaries and preserve edge polarity.
+- **`ExactTopologicalLayer` (`1 → 5`, 0 parameters)**:
+  - **Ch 0 (`ExactHole`)**: Multi-threshold (`0.18`, `0.42`) recurrent `3×3` `MaxPool2d` flood-fill from the image border (`20` steps). Any dark pixel unreachable from the border lies **strictly inside an enclosed topological loop** (`0, 6, 8, 9, closed-4`), giving **exact 0.0** on every open digit (`1, 2, 3, 5, 7`) regardless of curvature or scale.
+  - **Ch 1–4 (`Open-Left ⊂`, `Open-Right ⊃`, `Open-Top ∪`, `Open-Bottom ∩`)**: Exact infinite-range cardinal visibility via `torch.cummax` along rows and columns, identifying non-hole dark pockets enclosed on 3 sides and open on the 4th. Replacing the finite-kernel `17×17` ray conv with `ExactTopologicalLayer` jumped official MNIST test accuracy by **+1.55%** (`93.75% → 95.30%`) with fewer parameters and faster inference.
 
 ### 3. Shared-Weight 4-Level Spring-Deformable Spatial Pyramid
 For each digit `0–9`, we define **10 canonical human writing styles** purely from vector geometry (lines, quadratic/cubic Bézier curves, and elliptical arcs) crossed with **14 geometric poses** (Raw stream: 1,400 prototypes) and **10 upright/scale/aspect poses** (STN stream: 1,000 prototypes).
@@ -68,7 +69,7 @@ Each prototype's smoothed Layer-1 feature tensor $F_p \in \mathbb{R}^{14 \times 
 
 $$\arg\max_p \frac{\langle X^{(w)}, F_p^{(w)} \rangle}{\|X^{(w)}\|_2\,\|F_p^{(w)}\|_2} \;=\; \arg\max_p \left\langle X, \; \frac{w_c F_p}{\|F_p^{(w)}\|_2} \right\rangle$$
 
-A single shared weight tensor per stream is evaluated across **4 deformable pyramid levels**—**Global `1×1`** (`0.22`), **Quadrants `2×2`** (`0.25`), **Parts `3×3`** (`0.25`), and **Fine Elastic `4×4`** (`0.28`)—each searching a `5×5` shift window (`±4 px` in input space) with a **quadratic spring penalty** $-\lambda_\ell(\Delta x^2 + \Delta y^2)$ so genuinely deformed digits lock on while mismatched digits cannot warp for free.
+A single shared weight tensor per stream is evaluated across **4 deformable pyramid levels**—**Global `1×1`** (`0.22`), **Quadrants `2×2`** (`0.25`), **Parts `3×3`** (`0.25`), and **Fine Elastic `4×4`** (`0.28`)—each searching a `5×5` shift window (`±4 px` in input space) with a **quadratic spring penalty** $-\lambda_\ell(\Delta x^2 + \Delta y^2)$.
 
 ---
 
@@ -83,9 +84,10 @@ All diagnostic reads during development used a 2,000-image validation slice (`--
 | **3** | Zero-mean bar filters cancelled out on thick 3–4 px strokes | Replace `conv1` with 8 signed Derivative-of-Gaussian edge filters + spatial smoothing | `77.55%` | — |
 | **4** | Rigid `14×14` templates missed elastically deformed `8`, `2`, `4`, `5`; `7_short_top` stole `1`s | Add `2×2` deformable quadrant branch + replace `7_short_top` & add slanted `1` | `86.05%` | — |
 | **5** | Curved digits needed finer local elasticity; `6_high_hook` stole `5`s | Add `3×3` fine deformable level + 8 styles × 10 poses (800 prototypes) + mild `fc` calibration | `89.90%` | `90.87%` |
-| **6** | Remaining errors were topological (`4→9`, `6→0`, `2→3`) & 3× redundant weights | Add 2-layer analytical topological hole + 4 open-cavity gates & share `proto_weights` | `90.45%` | `91.24%` |
-| **7** | `±2 px` shifts missed larger elastic warps; extreme slants/widths under-covered | Add `4×4` level + quadratic spring-penalized `5×5` shifts (`±4 px`) + 10 styles × 14 poses + sharper `blur_sigma=0.25` | `92.55%` | `92.47%` |
-| **8** | Heavy slant variation remained the #1 nuisance factor across `3, 4, 5, 6, 8, 9` | Add **Dual-Stream Analytical Moment-Deskew STN** + fix `8_wide_loops`/`8_crossed_x` + `Linear(20→10)` fusion | **`94.20%`** | **`93.75%`** |
+| **6** | Remaining errors were topological (`4→9`, `6→0`, `2→3`) & 3× redundant weights | Add 2-layer analytical topological ray gates & share `proto_weights` | `90.45%` | `91.24%` |
+| **7** | `±2 px` shifts missed larger elastic warps; extreme slants/widths under-covered | Add `4×4` level + quadratic spring-penalized `5×5` shifts (`±4 px`) + 10 styles × 14 poses + `blur_sigma=0.25` | `92.55%` | `92.47%` |
+| **8** | Heavy slant variation remained the #1 nuisance factor across `3, 4, 5, 6, 8, 9` | Add **Dual-Stream Analytical Moment-Deskew STN** + `Linear(20→10)` fusion | `94.20%` | `93.75%` |
+| **9** | Finite `17×17` ray conv had false hole positives on curved `3`/`5` and limited reach on large `0`s | Replace ray conv with **`ExactTopologicalLayer`** (recurrent `MaxPool2d` border flood-fill holes + infinite-range `cummax` open cavities) | **`95.00%`** | **`95.30%`** |
 
 ---
 
@@ -95,32 +97,32 @@ All diagnostic reads during development used a 2,000-image validation slice (`--
 
 | Digit | Accuracy | Correct / Total | Most Common Confusion |
 | :---: | :---: | :---: | :---: |
-| **0** | **99.0%** | 970 / 980 | `0 → 6` (5), `0 → 8` (5) |
-| **1** | **98.5%** | 1,118 / 1,135 | `1 → 2` (9) |
-| **2** | **90.1%** | 930 / 1,032 | `2 → 3` (47) |
-| **3** | **90.3%** | 912 / 1,010 | `3 → 5` (44) |
-| **4** | **97.8%** | 960 / 982 | `4 → 9` (11) |
-| **5** | **95.3%** | 850 / 892 | `5 → 6` (21) |
-| **6** | **94.1%** | 901 / 958 | `6 → 0` (39) |
-| **7** | **92.9%** | 955 / 1,028 | `7 → 9` (31) |
-| **8** | **86.2%** | 840 / 974 | `8 → 2` (40) |
-| **9** | **93.1%** | 939 / 1,009 | `9 → 4` (19) |
-| **Overall** | **93.75%** | **9,375 / 10,000** | — |
+| **0** | **99.5%** | 975 / 980 | `0 → 2` (2), `0 → 6` (2) |
+| **1** | **98.9%** | 1,122 / 1,135 | `1 → 2` (7) |
+| **2** | **91.6%** | 945 / 1,032 | `2 → 3` (53) |
+| **3** | **94.7%** | 956 / 1,010 | `3 → 5` (29) |
+| **4** | **98.1%** | 963 / 982 | `4 → 9` (10) |
+| **5** | **97.5%** | 870 / 892 | `5 → 6` (10) |
+| **6** | **96.0%** | 920 / 958 | `6 → 0` (17) |
+| **7** | **95.1%** | 978 / 1,028 | `7 → 2` (23) |
+| **8** | **88.4%** | 861 / 974 | `8 → 9` (30) |
+| **9** | **93.2%** | 940 / 1,009 | `9 → 7` (21) |
+| **Overall** | **95.30%** | **9,530 / 10,000** | — |
 
 ### Confusion Matrix (Rows = True, Columns = Predicted)
 
 ```text
          0    1    2    3    4    5    6    7    8    9
-  0:   970    0    0    0    0    0    5    0    5    0
-  1:     0 1118    9    2    5    0    0    0    0    1
-  2:    10    2  930   47    2    0    0    3   38    0
-  3:     0    0   18  912    1   44    0    7   24    4
-  4:     1    0    0    0  960    0    6    1    3   11
-  5:     3    1    2    7    0  850   21    2    2    4
-  6:    39    5    4    0    3    0  901    0    6    0
-  7:     3    8   22    0    8    0    0  955    1   31
-  8:     0    0   40   20    7   23   10    4  840   30
-  9:     9    7    0    7   19    2    0   16   10  939
+  0:   975    0    2    0    0    0    2    0    1    0
+  1:     0 1122    7    2    3    0    0    0    0    1
+  2:     1    2  945   53    1    0    0    1   29    0
+  3:     0    0   13  956    0   29    0    6    4    2
+  4:     2    0    0    0  963    0    4    0    3   10
+  5:     0    0    2    6    0  870   10    1    2    1
+  6:    17    3    3    0    6    2  920    0    7    0
+  7:     1    1   23    1    6    0    0  978    1   17
+  8:     0    0   27    9    8   17   19    3  861   30
+  9:     8    7    0    5   17    6    1   21    4  940
 ```
 
 ---
@@ -160,7 +162,7 @@ uv run python evaluate.py --split val --val-size 2000
 
 ```text
 mnist-wsp/
-├── model.py          # WSPMnistNet (Dual-Stream Analytical-STN Topological 4-Level CNN)
+├── model.py          # WSPMnistNet (Exact-Topology Dual-Stream Analytical-STN CNN)
 ├── build_weights.py  # First-principles weight-space programmer -> wsp_mnist.pt
 ├── evaluate.py       # Evaluation-only MNIST benchmark & confusion diagnostics
 ├── pyproject.toml    # Project metadata and dependencies

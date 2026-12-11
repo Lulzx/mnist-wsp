@@ -52,64 +52,6 @@ def make_conv1_weights(num_orientations: int = 8) -> Tuple[torch.Tensor, torch.T
     return torch.from_numpy(weights), torch.from_numpy(biases)
 
 
-def make_topo_weights() -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Construct 2-layer analytical topological hole & open-cavity detectors.
-
-    Layer 1b (`conv_ray`, 1 -> 9, 17x17):
-        - Channels 0..7: 8 narrow directional rays (0°..315° in 45° steps,
-          extending 2..8.5 px) that fire when ink exists in that direction.
-        - Channel 8: Center-dark detector (fires 1.0 when pixel is dark, 0.0 on ink).
-
-    Layer 1c (`conv_topo`, 9 -> 5, 1x1 logical-AND gates):
-        - Ch 0: Enclosed Hole (ink on all 8 rays AND center is dark)
-        - Ch 1: Open-Left Cavity (ink up, down, right; NO ink left; dark center)
-        - Ch 2: Open-Right Cavity (ink up, down, left; NO ink right; dark center)
-        - Ch 3: Open-Top Cavity (ink left, right, down; NO ink up; dark center)
-        - Ch 4: Open-Bottom Cavity (ink left, right, up; NO ink down; dark center)
-    """
-    w_ray = np.zeros((9, 1, 17, 17), dtype=np.float32)
-    b_ray = np.zeros((9,), dtype=np.float32)
-    ys, xs = np.mgrid[-8:9, -8:9].astype(np.float32)
-
-    for k in range(8):
-        theta = k * math.pi / 4.0  # 0:R, 1:DR, 2:D, 3:DL, 4:L, 5:UL, 6:U, 7:UR
-        c, s = math.cos(theta), math.sin(theta)
-        u = xs * c + ys * s
-        v = -xs * s + ys * c
-        ray = ((u >= 2.0) & (u <= 8.5) & (np.abs(v) <= 1.2)).astype(np.float32) * np.exp(
-            -(v**2) / (2.0 * 0.75**2)
-        )
-        w_ray[k, 0] = ray * 0.55
-        b_ray[k] = -0.35
-
-    cen = np.exp(-(xs**2 + ys**2) / (2.0 * 1.0**2))
-    cen = cen / cen.sum()
-    w_ray[8, 0] = -2.2 * cen
-    b_ray[8] = 1.05
-
-    w_topo = (
-        np.array(
-            [
-                [1.0, 0.8, 1.0, 0.8, 1.0, 0.8, 1.0, 0.8, 1.5],  # Enclosed Hole
-                [1.0, 0.0, 1.0, 0.0, -1.2, 0.0, 1.0, 0.0, 1.0],  # Open-Left Cavity
-                [-1.2, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0],  # Open-Right Cavity
-                [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, -1.2, 0.0, 1.0],  # Open-Top Cavity
-                [1.0, 0.0, -1.2, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0],  # Open-Bottom Cavity
-            ],
-            dtype=np.float32,
-        )[:, :, None, None]
-        * 1.8
-    )
-    b_topo = np.array([-7.6, -3.35, -3.35, -3.35, -3.35], dtype=np.float32) * 1.8
-
-    return (
-        torch.from_numpy(w_ray),
-        torch.from_numpy(b_ray),
-        torch.from_numpy(w_topo),
-        torch.from_numpy(b_topo),
-    )
-
-
 # ---------------------------------------------------------------------------
 # 2. Pure Geometric Stroke Primitives (Normalized Coordinates in [-1, 1]^2)
 # ---------------------------------------------------------------------------
@@ -1018,14 +960,14 @@ STN_POSE_VARIATIONS: List[Tuple[str, float, float, float, float]] = [
 def build_wsp_model(
     alpha_ori: float = 1.0,
     alpha_ink: float = 0.65,
-    alpha_hole: float = 0.40,
-    alpha_cav: float = 0.65,
+    alpha_hole: float = 0.50,
+    alpha_cav: float = 0.75,
     blur_sigma: float = 0.25,
     pyramid_scales: Tuple[float, float, float, float] = (0.22, 0.25, 0.25, 0.28),
     spring_lambdas: Tuple[float, float, float, float] = (0.28, 0.50, 0.55, 0.65),
     save_path: str | None = "wsp_mnist.pt",
 ) -> Tuple[WSPMnistNet, List[str]]:
-    """Construct dual-stream WSPMnistNet and write all weights from first principles."""
+    """Construct exact-topology dual-stream WSPMnistNet from first principles."""
     styles_by_digit = digit_styles()
     styles_per_digit = len(styles_by_digit[0])
     k_raw = styles_per_digit * len(POSE_VARIATIONS)
@@ -1038,16 +980,11 @@ def build_wsp_model(
         num_topo_channels=5,
     )
 
-    # --- Layer 1 weights (Directional Edges + Ink + 2-Layer Topological Gates) ---
+    # --- Layer 1 weights (Directional Edges + Ink; ExactTopologicalLayer is parameter-free) ---
     w1, b1 = make_conv1_weights(num_orientations=8)
-    w_ray, b_ray, w_topo, b_topo = make_topo_weights()
     with torch.no_grad():
         model.conv_edge.weight.copy_(w1)
         model.conv_edge.bias.copy_(b1)
-        model.conv_ray.weight.copy_(w_ray)
-        model.conv_ray.bias.copy_(b_ray)
-        model.conv_topo.weight.copy_(w_topo)
-        model.conv_topo.bias.copy_(b_topo)
         model.pyramid_scales.copy_(torch.tensor(pyramid_scales, dtype=torch.float32))
         model.spring_lambdas.copy_(torch.tensor(spring_lambdas, dtype=torch.float32))
 
@@ -1102,7 +1039,7 @@ def build_wsp_model(
             dtype=torch.float32,
         )
         class_scales = torch.tensor(
-            [0.992, 1.005, 1.016, 1.006, 1.000, 1.000, 1.000, 1.000, 1.003, 1.000],
+            [0.992, 1.005, 1.016, 1.004, 1.000, 1.000, 1.000, 1.000, 1.008, 1.004],
             dtype=torch.float32,
         )
         w_fc = torch.zeros((10, 20), dtype=torch.float32)

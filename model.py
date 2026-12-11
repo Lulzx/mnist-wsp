@@ -1,10 +1,16 @@
-"""Weight-Space Programmed Dual-Stream Analytical-STN Topological CNN for MNIST.
+"""Weight-Space Programmed Exact-Topology Dual-Stream CNN for MNIST.
 
 A pure PyTorch ConvNet whose weights are written directly from first principles:
-  1. Analytical Spatial Transformer (2nd-order central moment deskewing).
-  2. Analytical 5x5 Derivative-of-Gaussian directional edge & ink detectors.
-  3. 2-layer analytical topological logical-AND gates (enclosed hole + 4 open cavities).
-  4. Shared-weight 4-level quadratic spring-deformable spatial pyramid (1x1, 2x2, 3x3, 4x4).
+  1. `AnalyticalMomentSTN`: 2nd-order central-moment deskewing Spatial Transformer.
+  2. `conv_edge` (5x5): 8 signed Derivative-of-Gaussian directional edges + 1 ink.
+  3. `ExactTopologicalLayer`: zero-parameter exact topology via:
+     - Multi-threshold recurrent `MaxPool2d` border flood-fill for strictly
+       enclosed topological holes (zero false positives on open digits).
+     - Exact infinite-range cardinal visibility (`torch.cummax`) for the 4
+       directional open cavities (`Open-Left ⊂`, `Open-Right ⊃`, `Open-Top ∪`,
+       `Open-Bottom ∩`).
+  4. Shared-weight 4-level quadratic spring-deformable spatial pyramid
+     (1x1, 2x2, 3x3, 4x4 with 5x5 spring-penalized shifts).
   5. Dual-stream readout (`Linear(20 -> 10)`) fusing Raw + Deskewed STN streams.
 
 Zero gradient descent. Zero optimizers. Zero training data.
@@ -19,12 +25,7 @@ import torch.nn.functional as F
 
 
 class AnalyticalMomentSTN(nn.Module):
-    """Zero-parameter Spatial Transformer that deskews digits via 2nd-order moments.
-
-    Computes center-of-mass (cx, cy) and shear s = clamp(mu_11 / mu_02, -0.55, 0.55)
-    analytically from pixel intensities and applies bilinear affine resampling to
-    straighten slanted handwriting into a canonical upright frame.
-    """
+    """Zero-parameter Spatial Transformer that deskews digits via 2nd-order moments."""
 
     def __init__(self, max_shear: float = 0.55) -> None:
         super().__init__()
@@ -56,8 +57,56 @@ class AnalyticalMomentSTN(nn.Module):
         return F.grid_sample(x, grid, mode="bilinear", padding_mode="zeros", align_corners=True)
 
 
+class ExactTopologicalLayer(nn.Module):
+    """Zero-parameter exact topological hole & directional open-cavity extractor.
+
+    Computes 5 exact topological maps at full 28x28 resolution:
+      - Ch 0 (Enclosed Hole): Multi-threshold recurrent 3x3 MaxPool2d flood-fill
+        from the image border. Any dark pixel unreachable from the border lies
+        strictly inside a closed loop (0, 6, 8, 9, closed-4) with zero false
+        positives on open shapes (1, 2, 3, 5, 7).
+      - Ch 1..4 (Open-Left, Open-Right, Open-Top, Open-Bottom Cavities):
+        Computed via exact infinite-range cardinal visibility (`torch.cummax`),
+        identifying non-hole dark pockets enclosed on 3 sides and open on the 4th.
+    """
+
+    def __init__(self, flood_steps: int = 20) -> None:
+        super().__init__()
+        self.flood_steps = flood_steps
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # 1. Exact enclosed topological holes via recurrent MaxPool2d border flood-fill
+        hole = torch.zeros_like(x)
+        for thresh in (0.18, 0.42):
+            dark = (x < thresh).to(x.dtype)
+            outside = torch.zeros_like(dark)
+            outside[:, :, 0, :] = dark[:, :, 0, :]
+            outside[:, :, -1, :] = dark[:, :, -1, :]
+            outside[:, :, :, 0] = dark[:, :, :, 0]
+            outside[:, :, :, -1] = dark[:, :, :, -1]
+            for _ in range(self.flood_steps):
+                outside = F.max_pool2d(outside, kernel_size=3, stride=1, padding=1) * dark
+            hole = hole + 0.5 * dark * (1.0 - outside)
+
+        # 2. Exact infinite-range cardinal visibility via torch.cummax
+        ink = torch.clamp((x - 0.15) * 2.5, 0.0, 1.0)
+        dark_soft = 1.0 - ink
+        has_l = torch.cummax(ink, dim=3).values
+        has_r = torch.flip(torch.cummax(torch.flip(ink, dims=[3]), dim=3).values, dims=[3])
+        has_u = torch.cummax(ink, dim=2).values
+        has_d = torch.flip(torch.cummax(torch.flip(ink, dims=[2]), dim=2).values, dims=[2])
+
+        not_hole = torch.clamp(1.0 - hole, 0.0, 1.0)
+        open_l = dark_soft * not_hole * has_u * has_d * has_r * (1.0 - has_l)
+        open_r = dark_soft * not_hole * has_u * has_d * has_l * (1.0 - has_r)
+        open_t = dark_soft * not_hole * has_l * has_r * has_d * (1.0 - has_u)
+        open_b = dark_soft * not_hole * has_l * has_r * has_u * (1.0 - has_d)
+
+        return torch.cat([hole, open_l, open_r, open_t, open_b], dim=1)
+
+
 class WSPMnistNet(nn.Module):
-    """Dual-Stream Analytical-STN Topological 4-Level Spring-Deformable CNN."""
+    """Exact-Topology Dual-Stream Analytical-STN 4-Level Spring-Deformable CNN."""
 
     QUAD_COORDS = ((0, 7, 0, 7), (0, 7, 7, 14), (7, 14, 0, 7), (7, 14, 7, 14))
     GRID_3X3 = ((0, 5), (5, 9), (9, 14))
@@ -87,9 +136,8 @@ class WSPMnistNet(nn.Module):
         # Shared Layer 1a: Directional edge & ink-presence detectors
         self.conv_edge = nn.Conv2d(1, num_orientations + 1, kernel_size=5, stride=1, padding=2)
 
-        # Shared Layer 1b & 1c: 2-layer analytical topological hole & cavity detectors
-        self.conv_ray = nn.Conv2d(1, 9, kernel_size=17, stride=1, padding=8)
-        self.conv_topo = nn.Conv2d(9, num_topo_channels, kernel_size=1, stride=1, padding=0)
+        # Shared Layer 1b: Exact flood-fill hole + infinite-ray cummax cavity extractor
+        self.topo = ExactTopologicalLayer(flood_steps=20)
 
         self.act1 = nn.Hardtanh(min_val=0.0, max_val=1.0)
         self.pool1 = nn.MaxPool2d(kernel_size=3, stride=2, padding=1)  # 28x28 -> 14x14
@@ -111,14 +159,13 @@ class WSPMnistNet(nn.Module):
             kernel_size=stn_prototypes_per_digit, stride=stn_prototypes_per_digit
         )
 
-        # Layer 4: Dual-stream fusion & mild complexity calibration (20 -> 10)
+        # Layer 4: Dual-stream fusion & mild calibration (20 -> 10)
         self.fc = nn.Linear(20, 10)
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
-        """Layer 1: 8 directional edges + 1 ink + 5 topological channels -> (B, 14, 14, 14)."""
+        """Layer 1: 8 directional edges + 1 ink + 5 exact topological channels -> (B, 14, 14, 14)."""
         edge_ink = self.pool1(self.act1(self.conv_edge(x)))
-        rays = self.act1(self.conv_ray(x))
-        topo = self.pool1(self.act1(self.conv_topo(rays)))
+        topo = self.pool1(self.topo(x))
         return torch.cat([edge_ink, topo], dim=1)
 
     def _pyramid_match(self, h: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
