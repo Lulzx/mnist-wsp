@@ -1,0 +1,15 @@
+[project]
+name = "mnist-wsp"
+version = "0.1.0"
+description = "Weight-Space Programmed CNN for MNIST (90.87% test accuracy with zero gradient descent and zero training data)"
+readme = "README.md"
+authors = [
+    { name = "lulzx", email = "wiserishabh@gmail.com" }
+]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26.0",
+    "pillow>=10.0.0",
+    "torch>=2.2.0",
+    "torchvision>=0.17.0",
+]
