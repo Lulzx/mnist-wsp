@@ -4,14 +4,14 @@ A standard PyTorch Convolutional Neural Network (`WSPMnistNet`) whose weights ar
 
 | Metric | Value |
 | :--- | :--- |
-| **MNIST Test Accuracy** | **95.37%** (9,537 / 10,000) |
-| **MNIST Val Accuracy** | **95.10%** (1,902 / 2,000) |
+| **MNIST Test Accuracy** | **95.83%** (9,583 / 10,000) |
+| **MNIST Val Accuracy** | **95.45%** (1,909 / 2,000) |
 | **Training Data Used** | **0 images** (MNIST is loaded strictly for evaluation) |
 | **Gradient Steps** | **0** |
 | **Architecture** | Pure PyTorch `nn.Module` (`AnalyticalMomentSTN` + `Conv2d` + 8-Dir `ExactTopologicalLayer` + 4-Level Spring-Deformable Pyramid + `MaxPool1d` + `Linear`) |
-| **Parameters** | 8,467,644 (1,400 raw + 1,000 deskewed 18-channel shared-pyramid prototypes) |
+| **Parameters** | 11,854,524 (1,960 raw + 1,400 deskewed 18-channel shared-pyramid prototypes) |
 
-> **Context**: With **0 training images and 0 gradient steps**, this weight-space-programmed network reaches **95.37%** on the official 10,000-image MNIST test set—including **99.2%** on `0`, **98.9%** on `1`, **97.9%** on `4`, **97.3%** on `5`, **96.7%** on `6`, **95.6%** on `7`, **94.0%** on `3`, **93.3%** on `9`, **91.1%** on `2`, and **89.8%** on `8`.
+> **Context**: With **0 training images and 0 gradient steps**, this weight-space-programmed network reaches **95.83%** on the official 10,000-image MNIST test set—with **every single digit between 91.4% and 99.3%**: **99.3%** on `0`, **98.9%** on `1`, **98.2%** on `4`, **97.5%** on `5`, **96.5%** on `7`, **96.2%** on `6`, **94.7%** on `3`, **93.2%** on `9`, **92.4%** on `2`, and **91.4%** on `8`.
 
 ---
 
@@ -38,8 +38,8 @@ flowchart TD
     S_RAW --> L1["Shared Layer 1<br/>conv_edge (5×5, 1→9): 8 DoG Edges + 1 Ink<br/>ExactTopologicalLayer (0 params, 1→9):<br/>Recurrent-MaxPool Flood-Fill Hole +<br/>8-Direction Infinite-Ray Open Cavities (4 Cardinal + 4 Diagonal)<br/>→ Feature Map (18 × 14 × 14)"]
     S_STN --> L1
 
-    L1 --> P_RAW["4-Level Spring-Deformable Pyramid (Raw)<br/>1×1 Global + 2×2 Quads + 3×3 Parts + 4×4 Elastic<br/>5×5 shifts with quadratic spring cost -λ(dx²+dy²)<br/>1,400 prototypes → MaxPool1d(140) → 10"]
-    L1 --> P_STN["4-Level Spring-Deformable Pyramid (STN)<br/>1×1 Global + 2×2 Quads + 3×3 Parts + 4×4 Elastic<br/>5×5 shifts with quadratic spring cost -λ(dx²+dy²)<br/>1,000 prototypes → MaxPool1d(100) → 10"]
+    L1 --> P_RAW["4-Level Spring-Deformable Pyramid (Raw)<br/>1×1 Global + 2×2 Quads + 3×3 Parts + 4×4 Elastic<br/>5×5 shifts with quadratic spring cost -λ(dx²+dy²)<br/>1,960 prototypes → MaxPool1d(196) → 10"]
+    L1 --> P_STN["4-Level Spring-Deformable Pyramid (STN)<br/>1×1 Global + 2×2 Quads + 3×3 Parts + 4×4 Elastic<br/>5×5 shifts with quadratic spring cost -λ(dx²+dy²)<br/>1,400 prototypes → MaxPool1d(140) → 10"]
 
     P_RAW --> CAT["Concatenate (20)"]
     P_STN --> CAT
@@ -61,10 +61,10 @@ A zero-parameter Spatial Transformer Network (`F.affine_grid` + `F.grid_sample`)
 - **`ExactTopologicalLayer` (`1 → 9`, 0 parameters)**:
   - **Ch 0 (`ExactHole`)**: Multi-threshold (`0.18`, `0.42`) recurrent `3×3` `MaxPool2d` flood-fill from the image border (`20` steps). Any dark pixel unreachable from the border lies **strictly inside an enclosed topological loop** (`0, 6, 8, 9, closed-4`), giving **exact 0.0** on every open digit (`1, 2, 3, 5, 7`).
   - **Ch 1–4 (Cardinal Open Cavities: `Open-Left ⊂`, `Open-Right ⊃`, `Open-Top ∪`, `Open-Bottom ∩`)**: Exact infinite-range cardinal visibility via `torch.cummax` along rows and columns.
-  - **Ch 5–8 (Diagonal Open Cavities: `Open-UL`, `Open-DR`, `Open-UR`, `Open-DL`)**: Exact infinite-range `45°`/`135°` diagonal visibility, further separating `8` from `2` (`8 → 2` cut in half) and boosting `6`, `7`, and `8`.
+  - **Ch 5–8 (Diagonal Open Cavities: `Open-UL`, `Open-DR`, `Open-UR`, `Open-DL`)**: Exact infinite-range `45°`/`135°` diagonal visibility.
 
 ### 3. Shared-Weight 4-Level Spring-Deformable Spatial Pyramid
-For each digit `0–9`, we define **10 canonical human writing styles** purely from vector geometry (lines, quadratic/cubic Bézier curves, and elliptical arcs) crossed with **14 geometric poses** (Raw stream: 1,400 prototypes) and **10 upright/scale/aspect poses** (STN stream: 1,000 prototypes).
+For each digit `0–9`, we define **14 canonical human writing styles** purely from vector geometry (lines, quadratic/cubic Bézier curves, and elliptical arcs) crossed with **14 geometric poses** (Raw stream: 1,960 prototypes) and **10 upright/scale/aspect poses** (STN stream: 1,400 prototypes).
 
 Each prototype's smoothed Layer-1 feature tensor $F_p \in \mathbb{R}^{18 \times 14 \times 14}$ is normalized to compute **exact weighted cosine similarity** inside `F.conv2d`:
 
@@ -89,7 +89,8 @@ All diagnostic reads during development used a 2,000-image validation slice (`--
 | **7** | `±2 px` shifts missed larger elastic warps; extreme slants/widths under-covered | Add `4×4` level + quadratic spring-penalized `5×5` shifts (`±4 px`) + 10 styles × 14 poses + `blur_sigma=0.25` | `92.55%` | `92.47%` |
 | **8** | Heavy slant variation remained the #1 nuisance factor across `3, 4, 5, 6, 8, 9` | Add **Dual-Stream Analytical Moment-Deskew STN** + `Linear(20→10)` fusion | `94.20%` | `93.75%` |
 | **9** | Finite `17×17` ray conv had false hole positives on curved `3`/`5` and limited reach on large `0`s | Replace ray conv with **`ExactTopologicalLayer`** (recurrent `MaxPool2d` flood-fill holes + `cummax` cardinal cavities) | `95.00%` | `95.30%` |
-| **10** | Diagonal strokes (`2`, `6`, `7`, `8`) had unmodeled diagonal pockets | Add **4 exact diagonal open-cavity channels** (`Open-UL/DR/UR/DL`) to `ExactTopologicalLayer` | **`95.10%`** | **`95.37%`** |
+| **10** | Diagonal strokes (`2`, `6`, `7`, `8`) had unmodeled diagonal pockets | Add **4 exact diagonal open-cavity channels** (`Open-UL/DR/UR/DL`) to `ExactTopologicalLayer` | `95.10%` | `95.37%` |
+| **11** | `2` and `8` accounted for 41% of remaining errors; 4 leaky open prototypes stole `6→0`, `4→9`, `9→8` | Expand to **14 canonical human styles per digit** + surgically replace the 4 leaky prototypes | **`95.45%`** | **`95.83%`** |
 
 ---
 
@@ -99,32 +100,32 @@ All diagnostic reads during development used a 2,000-image validation slice (`--
 
 | Digit | Accuracy | Correct / Total | Most Common Confusion |
 | :---: | :---: | :---: | :---: |
-| **0** | **99.2%** | 972 / 980 | `0 → 8` (4) |
-| **1** | **98.9%** | 1,122 / 1,135 | `1 → 2` (5) |
-| **2** | **91.1%** | 940 / 1,032 | `2 → 3` (54) |
-| **3** | **94.0%** | 949 / 1,010 | `3 → 5` (30) |
-| **4** | **97.9%** | 961 / 982 | `4 → 9` (11) |
-| **5** | **97.3%** | 868 / 892 | `5 → 6` (11) |
-| **6** | **96.7%** | 926 / 958 | `6 → 0` (13) |
-| **7** | **95.6%** | 983 / 1,028 | `7 → 2` (22) |
-| **8** | **89.8%** | 875 / 974 | `8 → 9` (29) |
-| **9** | **93.3%** | 941 / 1,009 | `9 → 7` (24) |
-| **Overall** | **95.37%** | **9,537 / 10,000** | — |
+| **0** | **99.3%** | 973 / 980 | `0 → 6` (3), `0 → 8` (3) |
+| **1** | **98.9%** | 1,122 / 1,135 | `1 → 2` (5), `1 → 8` (5) |
+| **2** | **92.4%** | 954 / 1,032 | `2 → 3` (46) |
+| **3** | **94.7%** | 956 / 1,010 | `3 → 5` (30) |
+| **4** | **98.2%** | 964 / 982 | `4 → 9` (11) |
+| **5** | **97.5%** | 870 / 892 | `5 → 6` (13) |
+| **6** | **96.2%** | 922 / 958 | `6 → 0` (13) |
+| **7** | **96.5%** | 992 / 1,028 | `7 → 2` (17) |
+| **8** | **91.4%** | 890 / 974 | `8 → 9` (31) |
+| **9** | **93.2%** | 940 / 1,009 | `9 → 7` (24) |
+| **Overall** | **95.83%** | **9,583 / 10,000** | — |
 
 ### Confusion Matrix (Rows = True, Columns = Predicted)
 
 ```text
          0    1    2    3    4    5    6    7    8    9
-  0:   972    0    0    0    0    0    3    1    4    0
-  1:     0 1122    5    3    3    0    0    1    1    0
-  2:     1    3  940   54    1    0    0    2   31    0
-  3:     0    0   17  949    0   30    0    5    6    3
-  4:     2    0    0    1  961    0    4    0    3   11
-  5:     0    0    1    8    0  868   11    1    2    1
-  6:    13    3    3    0    6    0  926    0    7    0
-  7:     1    2   22    0    5    0    0  983    1   14
-  8:     0    0   14    5    8   18   20    5  875   29
-  9:     6    7    0    3   17    7    1   24    3  941
+  0:   973    0    0    0    0    0    3    1    3    0
+  1:     0 1122    5    2    1    0    0    0    5    0
+  2:     1    1  954   46    1    0    0    1   28    0
+  3:     0    0   12  956    0   30    0    6    4    2
+  4:     1    0    0    0  964    0    3    0    3   11
+  5:     0    0    1    4    0  870   13    1    2    1
+  6:    13    2    7    0    8    0  922    0    6    0
+  7:     1    2   17    0    1    0    0  992    1   14
+  8:     0    0   16    4    9    7   13    4  890   31
+  9:     6    9    0    2   16    8    1   24    3  940
 ```
 
 ---
