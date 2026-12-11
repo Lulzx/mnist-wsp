@@ -22,6 +22,7 @@ def load_model(checkpoint_path: str) -> tuple[WSPMnistNet, list[str]]:
     model = WSPMnistNet(
         prototypes_per_digit=ckpt["prototypes_per_digit"],
         num_orientations=ckpt["num_orientations"],
+        num_topo_channels=ckpt.get("num_topo_channels", 5),
     )
     model.load_state_dict(ckpt["state_dict"])
     model.eval()

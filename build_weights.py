@@ -52,6 +52,64 @@ def make_conv1_weights(num_orientations: int = 8) -> Tuple[torch.Tensor, torch.T
     return torch.from_numpy(weights), torch.from_numpy(biases)
 
 
+def make_topo_weights() -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Construct 2-layer analytical topological hole & open-cavity detectors.
+
+    Layer 1b (`conv_ray`, 1 -> 9, 17x17):
+        - Channels 0..7: 8 narrow directional rays (0°..315° in 45° steps,
+          extending 2..8.5 px) that fire when ink exists in that direction.
+        - Channel 8: Center-dark detector (fires 1.0 when pixel is dark, 0.0 on ink).
+
+    Layer 1c (`conv_topo`, 9 -> 5, 1x1 logical-AND gates):
+        - Ch 0: Enclosed Hole (ink on all 8 rays AND center is dark)
+        - Ch 1: Open-Left Cavity (ink up, down, right; NO ink left; dark center)
+        - Ch 2: Open-Right Cavity (ink up, down, left; NO ink right; dark center)
+        - Ch 3: Open-Top Cavity (ink left, right, down; NO ink up; dark center)
+        - Ch 4: Open-Bottom Cavity (ink left, right, up; NO ink down; dark center)
+    """
+    w_ray = np.zeros((9, 1, 17, 17), dtype=np.float32)
+    b_ray = np.zeros((9,), dtype=np.float32)
+    ys, xs = np.mgrid[-8:9, -8:9].astype(np.float32)
+
+    for k in range(8):
+        theta = k * math.pi / 4.0  # 0:R, 1:DR, 2:D, 3:DL, 4:L, 5:UL, 6:U, 7:UR
+        c, s = math.cos(theta), math.sin(theta)
+        u = xs * c + ys * s
+        v = -xs * s + ys * c
+        ray = ((u >= 2.0) & (u <= 8.5) & (np.abs(v) <= 1.2)).astype(np.float32) * np.exp(
+            -(v**2) / (2.0 * 0.75**2)
+        )
+        w_ray[k, 0] = ray * 0.55
+        b_ray[k] = -0.35
+
+    cen = np.exp(-(xs**2 + ys**2) / (2.0 * 1.0**2))
+    cen = cen / cen.sum()
+    w_ray[8, 0] = -2.2 * cen
+    b_ray[8] = 1.05
+
+    w_topo = (
+        np.array(
+            [
+                [1.0, 0.8, 1.0, 0.8, 1.0, 0.8, 1.0, 0.8, 1.5],  # Enclosed Hole
+                [1.0, 0.0, 1.0, 0.0, -1.2, 0.0, 1.0, 0.0, 1.0],  # Open-Left Cavity
+                [-1.2, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0],  # Open-Right Cavity
+                [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, -1.2, 0.0, 1.0],  # Open-Top Cavity
+                [1.0, 0.0, -1.2, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0],  # Open-Bottom Cavity
+            ],
+            dtype=np.float32,
+        )[:, :, None, None]
+        * 1.8
+    )
+    b_topo = np.array([-7.6, -3.35, -3.35, -3.35, -3.35], dtype=np.float32) * 1.8
+
+    return (
+        torch.from_numpy(w_ray),
+        torch.from_numpy(b_ray),
+        torch.from_numpy(w_topo),
+        torch.from_numpy(b_topo),
+    )
+
+
 # ---------------------------------------------------------------------------
 # 2. Pure Geometric Stroke Primitives (Normalized Coordinates in [-1, 1]^2)
 # ---------------------------------------------------------------------------
@@ -801,6 +859,8 @@ POSE_VARIATIONS: List[Tuple[str, float, float, float, float]] = [
 def build_wsp_model(
     alpha_ori: float = 1.0,
     alpha_ink: float = 0.65,
+    alpha_hole: float = 0.40,
+    alpha_cav: float = 0.65,
     blur_sigma: float = 0.45,
     w_global: float = 0.35,
     w_2x2: float = 0.35,
@@ -813,20 +873,28 @@ def build_wsp_model(
     poses_per_style = len(POSE_VARIATIONS)
     k_per_digit = styles_per_digit * poses_per_style
 
-    model = WSPMnistNet(prototypes_per_digit=k_per_digit, num_orientations=8)
+    model = WSPMnistNet(
+        prototypes_per_digit=k_per_digit, num_orientations=8, num_topo_channels=5
+    )
 
-    # --- Layer 1 weights ---
+    # --- Layer 1 weights (Directional Edges + Ink + 2-Layer Topological Gates) ---
     w1, b1 = make_conv1_weights(num_orientations=8)
+    w_ray, b_ray, w_topo, b_topo = make_topo_weights()
     with torch.no_grad():
-        model.conv1.weight.copy_(w1)
-        model.conv1.bias.copy_(b1)
+        model.conv_edge.weight.copy_(w1)
+        model.conv_edge.bias.copy_(b1)
+        model.conv_ray.weight.copy_(w_ray)
+        model.conv_ray.bias.copy_(b_ray)
+        model.conv_topo.weight.copy_(w_topo)
+        model.conv_topo.bias.copy_(b_topo)
+        model.pyramid_scales.copy_(torch.tensor([w_global, w_2x2, w_3x3]))
 
-    # --- Layer 2 weights (3-Level Spatial Pyramid) ---
+    # --- Layer 2 weights (Shared 14x14 Prototype Tensor across 3 Pyramid Levels) ---
     proto_names: List[str] = []
-    ch_w = torch.full((9, 1, 1), math.sqrt(alpha_ori), dtype=torch.float32)
+    ch_w = torch.full((14, 1, 1), math.sqrt(alpha_ori), dtype=torch.float32)
     ch_w[8] = math.sqrt(alpha_ink)
-
-    q_coords = [(0, 7, 0, 7), (0, 7, 7, 14), (7, 14, 0, 7), (7, 14, 7, 14)]
+    ch_w[9] = math.sqrt(alpha_hole)
+    ch_w[10:14] = math.sqrt(alpha_cav)
 
     idx = 0
     with torch.no_grad():
@@ -842,7 +910,7 @@ def build_wsp_model(
                     )
                     img = render_strokes(transformed)
                     x = torch.from_numpy(img)[None, None, :, :]
-                    feat = model.extract_features(x)[0]  # (9, 14, 14)
+                    feat = model.extract_features(x)[0]  # (14, 14, 14)
 
                     # Smooth prototype feature map for elastic tolerance
                     feat_smooth = blur_feature_map(feat, blur_sigma)
@@ -850,38 +918,14 @@ def build_wsp_model(
                     # Exact weighted cosine similarity kernel
                     fw = ch_w * feat_smooth
                     norm = float(torch.linalg.vector_norm(fw).item())
-                    kern = (ch_w * fw) / max(norm, 1e-6)
-
-                    # Level 1: Global 14x14
-                    model.conv_g.weight[idx] = w_global * kern
-
-                    # Level 2: 2x2 Quadrants
-                    for q_i, (r0, r1, c0, c1) in enumerate(q_coords):
-                        model.conv_2x2[q_i].weight[idx] = w_2x2 * kern[:, r0:r1, c0:c1]
-
-                    # Level 3: 3x3 Fine Parts
-                    p_i = 0
-                    for r0, r1 in WSPMnistNet.GRID_3X3:
-                        for c0, c1 in WSPMnistNet.GRID_3X3:
-                            model.conv_3x3[p_i].weight[idx] = w_3x3 * kern[:, r0:r1, c0:c1]
-                            p_i += 1
+                    model.proto_weights[idx] = (ch_w * fw) / max(norm, 1e-6)
 
                     proto_names.append(f"{style_name}__{pose_name}")
                     idx += 1
 
-        # Zero biases for exact cosine matching
-        model.conv_g.bias.zero_()
-        for m in model.conv_2x2:
-            m.bias.zero_()
-        for m in model.conv_3x3:
-            m.bias.zero_()
-
-        # --- Layer 4 (`fc`) weights: hand-authored geometric complexity calibration ---
-        # Simpler closed shapes (0, 6, 9) naturally achieve slightly higher raw
-        # cosine similarity than multi-inflection shapes (2, 3, 5, 8). A mild
-        # diagonal calibration (+/- 1-2.5%) balances this intrinsic contour variance.
+        # --- Layer 4 (`fc`) weights: mild hand-authored complexity calibration ---
         class_scales = torch.tensor(
-            [0.990, 1.000, 1.015, 1.015, 1.000, 1.005, 0.995, 1.000, 1.005, 0.995],
+            [0.995, 1.000, 1.012, 1.008, 1.000, 1.003, 1.000, 1.000, 1.008, 0.995],
             dtype=torch.float32,
         )
         model.fc.weight.copy_(torch.diag(class_scales))
@@ -893,6 +937,7 @@ def build_wsp_model(
                 "state_dict": model.state_dict(),
                 "prototypes_per_digit": k_per_digit,
                 "num_orientations": 8,
+                "num_topo_channels": 5,
                 "proto_names": proto_names,
             },
             save_path,
