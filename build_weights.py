@@ -288,6 +288,19 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
                 cubic_bezier((0.0, 0.95), (0.88, 0.95), (0.65, -0.92), (0.0, -0.95)),
             ],
         ),
+        (
+            "0_tall_pill",
+            [
+                cubic_bezier((-0.56, -0.45), (-0.56, -1.02), (0.56, -1.02), (0.56, -0.45)),
+                line((0.56, -0.45), (0.56, 0.45)),
+                cubic_bezier((0.56, 0.45), (0.56, 1.02), (-0.56, 1.02), (-0.56, 0.45)),
+                line((-0.56, 0.45), (-0.56, -0.45)),
+            ],
+        ),
+        (
+            "0_slanted_oval",
+            [ellipse_arc(0.0, 0.0, 0.58, 0.94, 0, 360, 64)],
+        ),
     ]
 
     # --- 1 ---
@@ -319,6 +332,14 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
         ),
         ("1_slight_bow_r", [quad_bezier((-0.06, -0.96), (0.06, 0.0), (0.0, 0.96))]),
         ("1_short", [line((0.04, -0.78), (-0.04, 0.78))]),
+        ("1_steep_left", [line((-0.18, -0.95), (0.18, 0.95))]),
+        (
+            "1_tiny_top_tick",
+            [
+                line((-0.18, -0.76), (0.02, -0.95)),
+                line((0.02, -0.95), (-0.04, 0.95)),
+            ],
+        ),
     ]
 
     # --- 2 ---
@@ -387,6 +408,22 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
                 quad_bezier((-0.66, 0.88), (0.05, 0.95), (0.68, 0.72)),
             ],
         ),
+        (
+            "2_z_flat",
+            [
+                line((-0.58, -0.88), (0.58, -0.88)),
+                line((0.58, -0.88), (-0.62, 0.90)),
+                line((-0.62, 0.90), (0.64, 0.90)),
+            ],
+        ),
+        (
+            "2_sloped_base",
+            [
+                ellipse_arc(0.0, -0.48, 0.52, 0.44, -170, 25, 40),
+                cubic_bezier((0.48, -0.28), (0.30, 0.16), (-0.34, 0.56), (-0.64, 0.94)),
+                line((-0.64, 0.94), (0.66, 0.78)),
+            ],
+        ),
     ]
 
     # --- 3 ---
@@ -448,6 +485,21 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
                 line((0.48, -0.45), (-0.18, -0.02)),
                 quad_bezier((-0.18, -0.02), (0.72, 0.08), (0.50, 0.64)),
                 quad_bezier((0.50, 0.64), (0.20, 1.06), (-0.54, 0.78)),
+            ],
+        ),
+        (
+            "3_wide_top",
+            [
+                ellipse_arc(-0.04, -0.44, 0.64, 0.50, -160, 95, 40),
+                ellipse_arc(-0.04, 0.50, 0.52, 0.44, -95, 160, 40),
+            ],
+        ),
+        (
+            "3_cursive_flat_bot",
+            [
+                ellipse_arc(-0.04, -0.48, 0.54, 0.44, -155, 95, 38),
+                quad_bezier((-0.14, -0.04), (0.70, 0.05), (0.58, 0.58)),
+                quad_bezier((0.58, 0.58), (0.42, 0.98), (-0.58, 0.90)),
             ],
         ),
     ]
@@ -516,6 +568,22 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
                 line((-0.44, -0.92), (-0.60, 0.12)),
                 line((-0.60, 0.12), (0.66, 0.12)),
                 line((0.30, -0.45), (0.22, 0.95)),
+            ],
+        ),
+        (
+            "4_slanted_arms",
+            [
+                line((-0.26, -0.92), (-0.64, 0.14)),
+                line((-0.64, 0.14), (0.68, 0.14)),
+                line((0.42, -0.92), (0.14, 0.95)),
+            ],
+        ),
+        (
+            "4_tall_narrow",
+            [
+                line((-0.38, -0.94), (-0.48, 0.12)),
+                line((-0.48, 0.12), (0.54, 0.12)),
+                line((0.28, -0.94), (0.20, 0.95)),
             ],
         ),
     ]
@@ -587,6 +655,22 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
                 cubic_bezier((-0.54, -0.10), (0.55, -0.30), (0.68, 0.90), (-0.52, 0.92)),
             ],
         ),
+        (
+            "5_curved_roof",
+            [
+                quad_bezier((0.58, -0.94), (0.05, -0.80), (-0.42, -0.88)),
+                line((-0.42, -0.88), (-0.50, -0.06)),
+                ellipse_arc(-0.02, 0.42, 0.58, 0.52, -125, 165, 44),
+            ],
+        ),
+        (
+            "5_narrow_hook",
+            [
+                line((0.48, -0.92), (-0.36, -0.92)),
+                line((-0.36, -0.92), (-0.44, -0.08)),
+                ellipse_arc(-0.02, 0.42, 0.48, 0.52, -120, 160, 44),
+            ],
+        ),
     ]
 
     # --- 6 ---
@@ -645,6 +729,20 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
             [
                 cubic_bezier((0.50, -0.90), (-0.30, -0.95), (-0.68, 0.0), (-0.54, 0.55)),
                 ellipse_arc(0.0, 0.46, 0.54, 0.48, 0, 360, 48),
+            ],
+        ),
+        (
+            "6_teardrop",
+            [
+                quad_bezier((0.10, -0.95), (-0.68, -0.20), (-0.54, 0.52)),
+                ellipse_arc(0.0, 0.44, 0.56, 0.50, 0, 360, 48),
+            ],
+        ),
+        (
+            "6_squat_loop",
+            [
+                cubic_bezier((0.28, -0.94), (-0.46, -0.72), (-0.68, 0.24), (-0.52, 0.68)),
+                ellipse_arc(0.04, 0.50, 0.62, 0.44, 0, 360, 48),
             ],
         ),
     ]
@@ -710,6 +808,21 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
                 line((-0.18, 0.02), (0.54, 0.02)),
             ],
         ),
+        (
+            "7_angled_top",
+            [
+                line((-0.62, -0.78), (0.60, -0.94)),
+                line((0.60, -0.94), (-0.18, 0.95)),
+            ],
+        ),
+        (
+            "7_curved_crossed",
+            [
+                quad_bezier((-0.62, -0.84), (0.0, -0.96), (0.62, -0.88)),
+                quad_bezier((0.62, -0.88), (0.08, -0.05), (-0.18, 0.95)),
+                line((-0.24, 0.02), (0.48, 0.02)),
+            ],
+        ),
     ]
 
     # --- 8 ---
@@ -772,6 +885,20 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
                 ellipse_arc(-0.02, 0.42, 0.66, 0.54, 0, 360, 48),
             ],
         ),
+        (
+            "8_small_bottom",
+            [
+                ellipse_arc(0.0, -0.38, 0.58, 0.54, 0, 360, 48),
+                ellipse_arc(-0.02, 0.56, 0.44, 0.38, 0, 360, 44),
+            ],
+        ),
+        (
+            "8_oval_waist",
+            [
+                ellipse_arc(0.05, -0.46, 0.52, 0.46, 0, 360, 44),
+                ellipse_arc(-0.05, 0.46, 0.56, 0.48, 0, 360, 44),
+            ],
+        ),
     ]
 
     # --- 9 ---
@@ -832,6 +959,20 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
                 quad_bezier((0.48, -0.44), (0.34, 0.65), (-0.12, 0.95)),
             ],
         ),
+        (
+            "9_p_narrow",
+            [
+                ellipse_arc(-0.08, -0.46, 0.44, 0.44, 0, 360, 44),
+                line((0.36, -0.46), (0.20, 0.95)),
+            ],
+        ),
+        (
+            "9_wide_head_short",
+            [
+                ellipse_arc(-0.02, -0.40, 0.64, 0.48, 0, 360, 48),
+                line((0.60, -0.36), (0.14, 0.95)),
+            ],
+        ),
     ]
 
     return styles
@@ -846,13 +987,31 @@ POSE_VARIATIONS: List[Tuple[str, float, float, float, float]] = [
     ("upright", 0.00, 1.00, 1.00, 0.0),
     ("slant_r1", 0.16, 0.96, 1.00, 0.0),
     ("slant_r2", 0.30, 0.92, 1.00, 0.0),
+    ("slant_r3", 0.42, 0.88, 1.00, 0.0),
     ("slant_l1", -0.14, 0.98, 1.00, 0.0),
+    ("slant_l2", -0.24, 0.95, 1.00, 0.0),
     ("rot_cw", 0.06, 0.96, 1.00, 11.0),
     ("rot_ccw", 0.06, 0.96, 1.00, -11.0),
-    ("narrow", 0.12, 0.78, 1.02, 0.0),
-    ("wide", 0.08, 1.14, 0.94, 0.0),
-    ("compact", 0.10, 0.84, 0.84, 0.0),
     ("rot_cw2", 0.12, 0.94, 0.98, 17.0),
+    ("rot_ccw2", -0.06, 0.94, 0.98, -17.0),
+    ("narrow", 0.12, 0.78, 1.02, 0.0),
+    ("tall_slim", 0.04, 0.82, 1.06, 0.0),
+    ("wide", 0.08, 1.16, 0.94, 0.0),
+    ("compact", 0.10, 0.80, 0.80, 0.0),
+]
+
+
+STN_POSE_VARIATIONS: List[Tuple[str, float, float, float, float]] = [
+    ("upright", 0.00, 1.00, 1.00, 0.0),
+    ("rot_cw", 0.00, 0.98, 1.00, 9.0),
+    ("rot_ccw", 0.00, 0.98, 1.00, -9.0),
+    ("narrow", 0.00, 0.78, 1.02, 0.0),
+    ("wide", 0.00, 1.16, 0.96, 0.0),
+    ("very_wide", 0.00, 1.28, 0.94, 0.0),
+    ("compact", 0.00, 0.82, 0.82, 0.0),
+    ("small", 0.00, 0.72, 0.72, 0.0),
+    ("tall", 0.00, 0.86, 1.08, 0.0),
+    ("large", 0.00, 1.08, 1.08, 0.0),
 ]
 
 
@@ -861,20 +1020,22 @@ def build_wsp_model(
     alpha_ink: float = 0.65,
     alpha_hole: float = 0.40,
     alpha_cav: float = 0.65,
-    blur_sigma: float = 0.45,
-    w_global: float = 0.35,
-    w_2x2: float = 0.35,
-    w_3x3: float = 0.30,
+    blur_sigma: float = 0.25,
+    pyramid_scales: Tuple[float, float, float, float] = (0.22, 0.25, 0.25, 0.28),
+    spring_lambdas: Tuple[float, float, float, float] = (0.28, 0.50, 0.55, 0.65),
     save_path: str | None = "wsp_mnist.pt",
 ) -> Tuple[WSPMnistNet, List[str]]:
-    """Construct WSPMnistNet and write all weights directly from first principles."""
+    """Construct dual-stream WSPMnistNet and write all weights from first principles."""
     styles_by_digit = digit_styles()
     styles_per_digit = len(styles_by_digit[0])
-    poses_per_style = len(POSE_VARIATIONS)
-    k_per_digit = styles_per_digit * poses_per_style
+    k_raw = styles_per_digit * len(POSE_VARIATIONS)
+    k_stn = styles_per_digit * len(STN_POSE_VARIATIONS)
 
     model = WSPMnistNet(
-        prototypes_per_digit=k_per_digit, num_orientations=8, num_topo_channels=5
+        prototypes_per_digit=k_raw,
+        stn_prototypes_per_digit=k_stn,
+        num_orientations=8,
+        num_topo_channels=5,
     )
 
     # --- Layer 1 weights (Directional Edges + Ink + 2-Layer Topological Gates) ---
@@ -887,55 +1048,76 @@ def build_wsp_model(
         model.conv_ray.bias.copy_(b_ray)
         model.conv_topo.weight.copy_(w_topo)
         model.conv_topo.bias.copy_(b_topo)
-        model.pyramid_scales.copy_(torch.tensor([w_global, w_2x2, w_3x3]))
+        model.pyramid_scales.copy_(torch.tensor(pyramid_scales, dtype=torch.float32))
+        model.spring_lambdas.copy_(torch.tensor(spring_lambdas, dtype=torch.float32))
 
-    # --- Layer 2 weights (Shared 14x14 Prototype Tensor across 3 Pyramid Levels) ---
+    # --- Layer 2 weights (Raw stream + Analytical STN deskewed stream) ---
     proto_names: List[str] = []
     ch_w = torch.full((14, 1, 1), math.sqrt(alpha_ori), dtype=torch.float32)
     ch_w[8] = math.sqrt(alpha_ink)
     ch_w[9] = math.sqrt(alpha_hole)
     ch_w[10:14] = math.sqrt(alpha_cav)
 
-    idx = 0
     with torch.no_grad():
+        # Stream A: Raw prototypes
+        idx = 0
         for digit in range(10):
             for style_name, base_strokes in styles_by_digit[digit]:
                 for pose_name, shear_x, sx, sy, rot in POSE_VARIATIONS:
                     transformed = transform_strokes(
-                        base_strokes,
-                        shear_x=shear_x,
-                        scale_x=sx,
-                        scale_y=sy,
-                        rot_deg=rot,
+                        base_strokes, shear_x=shear_x, scale_x=sx, scale_y=sy, rot_deg=rot
                     )
                     img = render_strokes(transformed)
                     x = torch.from_numpy(img)[None, None, :, :]
-                    feat = model.extract_features(x)[0]  # (14, 14, 14)
-
-                    # Smooth prototype feature map for elastic tolerance
+                    feat = model.extract_features(x)[0]
                     feat_smooth = blur_feature_map(feat, blur_sigma)
-
-                    # Exact weighted cosine similarity kernel
                     fw = ch_w * feat_smooth
                     norm = float(torch.linalg.vector_norm(fw).item())
-                    model.proto_weights[idx] = (ch_w * fw) / max(norm, 1e-6)
-
+                    model.proto_weights_raw[idx] = (ch_w * fw) / max(norm, 1e-6)
                     proto_names.append(f"{style_name}__{pose_name}")
                     idx += 1
 
-        # --- Layer 4 (`fc`) weights: mild hand-authored complexity calibration ---
-        class_scales = torch.tensor(
-            [0.995, 1.000, 1.012, 1.008, 1.000, 1.003, 1.000, 1.000, 1.008, 0.995],
+        # Stream B: Deskewed STN prototypes (passed through identical AnalyticalMomentSTN)
+        idx = 0
+        for digit in range(10):
+            for style_name, base_strokes in styles_by_digit[digit]:
+                for pose_name, shear_x, sx, sy, rot in STN_POSE_VARIATIONS:
+                    transformed = transform_strokes(
+                        base_strokes, shear_x=shear_x, scale_x=sx, scale_y=sy, rot_deg=rot
+                    )
+                    img = render_strokes(transformed)
+                    x = model.stn(torch.from_numpy(img)[None, None, :, :])
+                    feat = model.extract_features(x)[0]
+                    feat_smooth = blur_feature_map(feat, blur_sigma)
+                    fw = ch_w * feat_smooth
+                    norm = float(torch.linalg.vector_norm(fw).item())
+                    model.proto_weights_stn[idx] = (ch_w * fw) / max(norm, 1e-6)
+                    idx += 1
+
+        # --- Layer 4 (`fc`: 20 -> 10): Dual-stream fusion & mild calibration ---
+        # Default 0.45 * raw + 0.55 * stn; slightly higher raw weight for digit 2
+        # (whose intrinsic diagonal naturally tilts under moment deskewing).
+        alpha_stn = torch.tensor(
+            [0.55, 0.45, 0.40, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55],
             dtype=torch.float32,
         )
-        model.fc.weight.copy_(torch.diag(class_scales))
+        class_scales = torch.tensor(
+            [0.992, 1.005, 1.016, 1.006, 1.000, 1.000, 1.000, 1.000, 1.003, 1.000],
+            dtype=torch.float32,
+        )
+        w_fc = torch.zeros((10, 20), dtype=torch.float32)
+        for d in range(10):
+            w_fc[d, d] = class_scales[d] * (1.0 - alpha_stn[d])
+            w_fc[d, 10 + d] = class_scales[d] * alpha_stn[d]
+        model.fc.weight.copy_(w_fc)
         model.fc.bias.zero_()
 
     if save_path is not None:
         torch.save(
             {
                 "state_dict": model.state_dict(),
-                "prototypes_per_digit": k_per_digit,
+                "prototypes_per_digit": k_raw,
+                "stn_prototypes_per_digit": k_stn,
                 "num_orientations": 8,
                 "num_topo_channels": 5,
                 "proto_names": proto_names,

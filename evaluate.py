@@ -21,6 +21,7 @@ def load_model(checkpoint_path: str) -> tuple[WSPMnistNet, list[str]]:
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     model = WSPMnistNet(
         prototypes_per_digit=ckpt["prototypes_per_digit"],
+        stn_prototypes_per_digit=ckpt["stn_prototypes_per_digit"],
         num_orientations=ckpt["num_orientations"],
         num_topo_channels=ckpt.get("num_topo_channels", 5),
     )
@@ -56,12 +57,13 @@ def evaluate(
     t0 = time.time()
     with torch.no_grad():
         for x, y in loader:
-            proto_scores = model.prototype_scores(x)  # (B, 10*K)
+            scores_raw, scores_stn = model.prototype_scores(x)
             B = x.shape[0]
             K = model.prototypes_per_digit
-            reshaped = proto_scores.view(B, 10, K)
-            best_vals, best_idxs = reshaped.max(dim=2)  # (B, 10)
-            logits = model.fc(best_vals)
+            K_stn = model.stn_prototypes_per_digit
+            best_raw, best_idxs = scores_raw.view(B, 10, K).max(dim=2)
+            best_stn = scores_stn.view(B, 10, K_stn).max(dim=2).values
+            logits = model.fc(torch.cat([best_raw, best_stn], dim=1))
             preds = logits.argmax(dim=1)
 
             for i in range(B):

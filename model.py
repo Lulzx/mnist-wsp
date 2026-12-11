@@ -1,54 +1,72 @@
-"""Weight-Space Programmed Topological 3-Level Spatial Pyramid CNN for MNIST.
+"""Weight-Space Programmed Dual-Stream Analytical-STN Topological CNN for MNIST.
 
-A pure PyTorch ConvNet whose weights are written directly from first-principles
-signal processing (Derivative-of-Gaussian directional edge filters), analytical
-topology (2-layer logical-AND ray gates for enclosed holes & directional open
-cavities), and parametric human digit geometry — zero gradient descent, zero
-optimizers, and zero training data.
+A pure PyTorch ConvNet whose weights are written directly from first principles:
+  1. Analytical Spatial Transformer (2nd-order central moment deskewing).
+  2. Analytical 5x5 Derivative-of-Gaussian directional edge & ink detectors.
+  3. 2-layer analytical topological logical-AND gates (enclosed hole + 4 open cavities).
+  4. Shared-weight 4-level quadratic spring-deformable spatial pyramid (1x1, 2x2, 3x3, 4x4).
+  5. Dual-stream readout (`Linear(20 -> 10)`) fusing Raw + Deskewed STN streams.
+
+Zero gradient descent. Zero optimizers. Zero training data.
 """
 
 from __future__ import annotations
 
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
 
-class WSPMnistNet(nn.Module):
-    """Topological 3-Level Spatial Pyramid Deformable CNN with hand-authored weights.
+class AnalyticalMomentSTN(nn.Module):
+    """Zero-parameter Spatial Transformer that deskews digits via 2nd-order moments.
 
-    Architecture:
-        1a. `conv_edge` (1 -> 9, 5x5) + `Hardtanh(0, 1)` + `MaxPool2d(3, s=2, p=1)`:
-            8 signed directional edge detectors (0°..315° in 45° steps) + 1 ink-
-            presence detector, pooled to 14x14.
-        1b. `conv_ray` (1 -> 9, 17x17) + `Hardtanh(0, 1)` -> `conv_topo` (9 -> 5, 1x1)
-            + `Hardtanh(0, 1)` + `MaxPool2d(3, s=2, p=1)`:
-            2-layer analytical logical-AND gate network that detects:
-              - Ch 0: Enclosed topological holes (0, 6, 8, 9, closed-4)
-              - Ch 1: Open-left cavities (3, top of 2, bottom of 5, 7)
-              - Ch 2: Open-right cavities (top of 5, bottom of 2, top of 6)
-              - Ch 3: Open-top cavities (open-4)
-              - Ch 4: Open-bottom cavities
-            Concatenated with 1a -> 14-channel feature map `(B, 14, 14, 14)`.
-        2. Shared-Weight 3-Level Deformable Spatial Pyramid (`proto_weights`):
-            A single `(10*K, 14, 14, 14)` prototype weight tensor is evaluated at:
-              - Level 1 (Global 1x1): full 14x14 conv with 3x3 global shift (`+/- 2 px`)
-              - Level 2 (Quadrants 2x2): 4 `7x7` slices with independent 3x3 shifts
-              - Level 3 (Fine Parts 3x3): 9 local slices with independent 3x3 shifts
-            Sharing `proto_weights` across all 3 levels avoids 3x parameter redundancy.
-        3. `style_pool` (`MaxPool1d(K, s=K)`):
-            Maxout across each digit's K style/pose prototypes.
-        4. `fc` (`Linear(10, 10)`):
-            Mild hand-authored diagonal calibration / readout.
+    Computes center-of-mass (cx, cy) and shear s = clamp(mu_11 / mu_02, -0.55, 0.55)
+    analytically from pixel intensities and applies bilinear affine resampling to
+    straighten slanted handwriting into a canonical upright frame.
     """
 
-    GRID_3X3 = ((0, 5), (5, 9), (9, 14))
+    def __init__(self, max_shear: float = 0.55) -> None:
+        super().__init__()
+        self.max_shear = max_shear
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        b, _, h, w = x.shape
+        ys = torch.linspace(-1.0, 1.0, h, device=x.device, dtype=x.dtype).view(1, 1, h, 1)
+        xs = torch.linspace(-1.0, 1.0, w, device=x.device, dtype=x.dtype).view(1, 1, 1, w)
+
+        mass = x.sum(dim=(2, 3), keepdim=True).clamp_min(1e-5)
+        cx = (x * xs).sum(dim=(2, 3), keepdim=True) / mass
+        cy = (x * ys).sum(dim=(2, 3), keepdim=True) / mass
+        dx = xs - cx
+        dy = ys - cy
+        mu02 = ((x * dy * dy).sum(dim=(2, 3), keepdim=True) / mass).clamp_min(1e-4)
+        mu11 = (x * dx * dy).sum(dim=(2, 3), keepdim=True) / mass
+
+        s = (mu11 / mu02).clamp(-self.max_shear, self.max_shear).view(b)
+
+        theta = torch.zeros((b, 2, 3), device=x.device, dtype=x.dtype)
+        theta[:, 0, 0] = 1.0
+        theta[:, 0, 1] = s
+        theta[:, 0, 2] = cx.view(b)
+        theta[:, 1, 1] = 1.0
+        theta[:, 1, 2] = cy.view(b)
+
+        grid = F.affine_grid(theta, x.size(), align_corners=True)
+        return F.grid_sample(x, grid, mode="bilinear", padding_mode="zeros", align_corners=True)
+
+
+class WSPMnistNet(nn.Module):
+    """Dual-Stream Analytical-STN Topological 4-Level Spring-Deformable CNN."""
+
     QUAD_COORDS = ((0, 7, 0, 7), (0, 7, 7, 14), (7, 14, 0, 7), (7, 14, 7, 14))
-    QUAD_SLICES = ((0, 9, 0, 9), (0, 9, 7, 16), (7, 16, 0, 9), (7, 16, 7, 16))
+    GRID_3X3 = ((0, 5), (5, 9), (9, 14))
+    GRID_4X4 = ((0, 4), (4, 7), (7, 10), (10, 14))
 
     def __init__(
         self,
         prototypes_per_digit: int,
+        stn_prototypes_per_digit: int,
         num_orientations: int = 8,
         num_topo_channels: int = 5,
     ) -> None:
@@ -57,30 +75,44 @@ class WSPMnistNet(nn.Module):
         self.num_topo_channels = num_topo_channels
         self.in_features_l2 = num_orientations + 1 + num_topo_channels
         self.prototypes_per_digit = prototypes_per_digit
+        self.stn_prototypes_per_digit = stn_prototypes_per_digit
         self.num_prototypes = 10 * prototypes_per_digit
+        self.num_stn_prototypes = 10 * stn_prototypes_per_digit
 
         c = self.in_features_l2
-        n = self.num_prototypes
 
-        # Layer 1a: Directional edge & ink-presence detectors
+        # Analytical Moment-Deskew Spatial Transformer
+        self.stn = AnalyticalMomentSTN(max_shear=0.55)
+
+        # Shared Layer 1a: Directional edge & ink-presence detectors
         self.conv_edge = nn.Conv2d(1, num_orientations + 1, kernel_size=5, stride=1, padding=2)
 
-        # Layer 1b & 1c: 2-layer analytical topological hole & cavity detectors
+        # Shared Layer 1b & 1c: 2-layer analytical topological hole & cavity detectors
         self.conv_ray = nn.Conv2d(1, 9, kernel_size=17, stride=1, padding=8)
         self.conv_topo = nn.Conv2d(9, num_topo_channels, kernel_size=1, stride=1, padding=0)
 
         self.act1 = nn.Hardtanh(min_val=0.0, max_val=1.0)
         self.pool1 = nn.MaxPool2d(kernel_size=3, stride=2, padding=1)  # 28x28 -> 14x14
 
-        # Layer 2: Shared prototype kernels across all 3 deformable pyramid levels
-        self.proto_weights = nn.Parameter(torch.zeros(n, c, 14, 14))
-        self.register_buffer("pyramid_scales", torch.tensor([0.35, 0.35, 0.30]))
+        # Layer 2: Shared-pyramid prototype tensors for Raw stream & Deskewed STN stream
+        self.proto_weights_raw = nn.Parameter(torch.zeros(self.num_prototypes, c, 14, 14))
+        self.proto_weights_stn = nn.Parameter(torch.zeros(self.num_stn_prototypes, c, 14, 14))
 
-        self.gpool = nn.AdaptiveMaxPool2d((1, 1))
-        self.style_pool = nn.MaxPool1d(
+        self.register_buffer("pyramid_scales", torch.tensor([0.22, 0.25, 0.25, 0.28]))
+        yy, xx = np.mgrid[-2:3, -2:3].astype(np.float32)
+        d2 = torch.from_numpy(xx**2 + yy**2)[None, None, :, :]
+        self.register_buffer("spring_d2", d2)
+        self.register_buffer("spring_lambdas", torch.tensor([0.28, 0.50, 0.55, 0.65]))
+
+        self.style_pool_raw = nn.MaxPool1d(
             kernel_size=prototypes_per_digit, stride=prototypes_per_digit
         )
-        self.fc = nn.Linear(10, 10)
+        self.style_pool_stn = nn.MaxPool1d(
+            kernel_size=stn_prototypes_per_digit, stride=stn_prototypes_per_digit
+        )
+
+        # Layer 4: Dual-stream fusion & mild complexity calibration (20 -> 10)
+        self.fc = nn.Linear(20, 10)
 
     def extract_features(self, x: torch.Tensor) -> torch.Tensor:
         """Layer 1: 8 directional edges + 1 ink + 5 topological channels -> (B, 14, 14, 14)."""
@@ -89,36 +121,61 @@ class WSPMnistNet(nn.Module):
         topo = self.pool1(self.act1(self.conv_topo(rays)))
         return torch.cat([edge_ink, topo], dim=1)
 
-    def prototype_scores(self, x: torch.Tensor) -> torch.Tensor:
-        """Run shared-weight 3-level deformable pyramid matching for all 10*K prototypes."""
-        h = self.extract_features(x)  # (B, 14, 14, 14)
-        w = self.proto_weights
-        w_g, w_2x2, w_3x3 = self.pyramid_scales[0], self.pyramid_scales[1], self.pyramid_scales[2]
+    def _pyramid_match(self, h: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+        """Run shared-weight 4-level spring-deformable pyramid matching."""
+        d2 = self.spring_d2
+        w1, w2, w3, w4 = (
+            self.pyramid_scales[0],
+            self.pyramid_scales[1],
+            self.pyramid_scales[2],
+            self.pyramid_scales[3],
+        )
+        l1, l2, l3, l4 = (
+            self.spring_lambdas[0],
+            self.spring_lambdas[1],
+            self.spring_lambdas[2],
+            self.spring_lambdas[3],
+        )
 
-        # Level 1: Global 14x14 (3x3 shift)
-        sg = self.gpool(F.conv2d(h, w, padding=1)).flatten(1)
+        sg = (F.conv2d(h, w, padding=2) - l1 * d2).amax(dim=(2, 3))
+        hp = F.pad(h, (2, 2, 2, 2))
 
-        # Padded feature map (16x16) so every local part searches a 3x3 shift window
-        hp = F.pad(h, (1, 1, 1, 1))
-
-        # Level 2: 2x2 Quadrants
+        pen2 = (l2 / 4.0) * d2
         s2 = torch.zeros_like(sg)
-        for (r0, r1, c0, c1), (sr0, sr1, sc0, sc1) in zip(self.QUAD_COORDS, self.QUAD_SLICES):
-            s2 = s2 + self.gpool(
-                F.conv2d(hp[:, :, sr0:sr1, sc0:sc1], w[:, :, r0:r1, c0:c1])
-            ).flatten(1)
+        for r0, r1, c0, c1 in self.QUAD_COORDS:
+            s2 = s2 + (
+                F.conv2d(hp[:, :, r0 : r1 + 4, c0 : c1 + 4], w[:, :, r0:r1, c0:c1]) - pen2
+            ).amax(dim=(2, 3))
 
-        # Level 3: 3x3 Fine local parts
+        pen3 = (l3 / 9.0) * d2
         s3 = torch.zeros_like(sg)
         for r0, r1 in self.GRID_3X3:
             for c0, c1 in self.GRID_3X3:
-                s3 = s3 + self.gpool(
-                    F.conv2d(hp[:, :, r0 : r1 + 2, c0 : c1 + 2], w[:, :, r0:r1, c0:c1])
-                ).flatten(1)
+                s3 = s3 + (
+                    F.conv2d(hp[:, :, r0 : r1 + 4, c0 : c1 + 4], w[:, :, r0:r1, c0:c1]) - pen3
+                ).amax(dim=(2, 3))
 
-        return w_g * sg + w_2x2 * s2 + w_3x3 * s3
+        pen4 = (l4 / 16.0) * d2
+        s4 = torch.zeros_like(sg)
+        for r0, r1 in self.GRID_4X4:
+            for c0, c1 in self.GRID_4X4:
+                s4 = s4 + (
+                    F.conv2d(hp[:, :, r0 : r1 + 4, c0 : c1 + 4], w[:, :, r0:r1, c0:c1]) - pen4
+                ).amax(dim=(2, 3))
+
+        return w1 * sg + w2 * s2 + w3 * s3 + w4 * s4
+
+    def prototype_scores(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return (raw_scores, stn_scores) across both streams."""
+        h_raw = self.extract_features(x)
+        h_stn = self.extract_features(self.stn(x))
+        return (
+            self._pyramid_match(h_raw, self.proto_weights_raw),
+            self._pyramid_match(h_stn, self.proto_weights_stn),
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        scores = self.prototype_scores(x)  # (B, 10*K)
-        best_per_digit = self.style_pool(scores.unsqueeze(1)).squeeze(1)  # (B, 10)
-        return self.fc(best_per_digit)
+        scores_raw, scores_stn = self.prototype_scores(x)
+        best_raw = self.style_pool_raw(scores_raw.unsqueeze(1)).squeeze(1)  # (B, 10)
+        best_stn = self.style_pool_stn(scores_stn.unsqueeze(1)).squeeze(1)  # (B, 10)
+        return self.fc(torch.cat([best_raw, best_stn], dim=1))
