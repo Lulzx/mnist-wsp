@@ -962,6 +962,7 @@ def build_wsp_model(
     alpha_ink: float = 0.65,
     alpha_hole: float = 0.50,
     alpha_cav: float = 0.75,
+    alpha_diag_cav: float = 0.55,
     blur_sigma: float = 0.25,
     pyramid_scales: Tuple[float, float, float, float] = (0.22, 0.25, 0.25, 0.28),
     spring_lambdas: Tuple[float, float, float, float] = (0.28, 0.50, 0.55, 0.65),
@@ -977,7 +978,7 @@ def build_wsp_model(
         prototypes_per_digit=k_raw,
         stn_prototypes_per_digit=k_stn,
         num_orientations=8,
-        num_topo_channels=5,
+        num_topo_channels=9,
     )
 
     # --- Layer 1 weights (Directional Edges + Ink; ExactTopologicalLayer is parameter-free) ---
@@ -990,10 +991,11 @@ def build_wsp_model(
 
     # --- Layer 2 weights (Raw stream + Analytical STN deskewed stream) ---
     proto_names: List[str] = []
-    ch_w = torch.full((14, 1, 1), math.sqrt(alpha_ori), dtype=torch.float32)
+    ch_w = torch.full((18, 1, 1), math.sqrt(alpha_ori), dtype=torch.float32)
     ch_w[8] = math.sqrt(alpha_ink)
     ch_w[9] = math.sqrt(alpha_hole)
     ch_w[10:14] = math.sqrt(alpha_cav)
+    ch_w[14:18] = math.sqrt(alpha_diag_cav)
 
     with torch.no_grad():
         # Stream A: Raw prototypes
@@ -1056,7 +1058,7 @@ def build_wsp_model(
                 "prototypes_per_digit": k_raw,
                 "stn_prototypes_per_digit": k_stn,
                 "num_orientations": 8,
-                "num_topo_channels": 5,
+                "num_topo_channels": 9,
                 "proto_names": proto_names,
             },
             save_path,

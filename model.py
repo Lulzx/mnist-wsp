@@ -58,21 +58,35 @@ class AnalyticalMomentSTN(nn.Module):
 
 
 class ExactTopologicalLayer(nn.Module):
-    """Zero-parameter exact topological hole & directional open-cavity extractor.
+    """Zero-parameter exact topological hole & 8-direction open-cavity extractor.
 
-    Computes 5 exact topological maps at full 28x28 resolution:
+    Computes 9 exact topological maps at full 28x28 resolution:
       - Ch 0 (Enclosed Hole): Multi-threshold recurrent 3x3 MaxPool2d flood-fill
         from the image border. Any dark pixel unreachable from the border lies
-        strictly inside a closed loop (0, 6, 8, 9, closed-4) with zero false
-        positives on open shapes (1, 2, 3, 5, 7).
-      - Ch 1..4 (Open-Left, Open-Right, Open-Top, Open-Bottom Cavities):
-        Computed via exact infinite-range cardinal visibility (`torch.cummax`),
-        identifying non-hole dark pockets enclosed on 3 sides and open on the 4th.
+        strictly inside a closed loop (0, 6, 8, 9, closed-4).
+      - Ch 1..4 (Cardinal Open Cavities: Open-Left, Open-Right, Open-Top, Open-Bottom):
+        Exact infinite-range cardinal visibility via `torch.cummax`.
+      - Ch 5..8 (Diagonal Open Cavities: Open-UL, Open-DR, Open-UR, Open-DL):
+        Exact infinite-range 45°/135° diagonal visibility via directional shifts.
     """
 
-    def __init__(self, flood_steps: int = 20) -> None:
+    def __init__(self, flood_steps: int = 20, diag_steps: int = 24) -> None:
         super().__init__()
         self.flood_steps = flood_steps
+        self.diag_steps = diag_steps
+
+    def _trace_diag(self, ink: torch.Tensor, dr: int, dc: int) -> torch.Tensor:
+        _, _, h, w = ink.shape
+        cur = ink.clone()
+        sr0, sr1 = max(0, -dr), min(h, h - dr)
+        sc0, sc1 = max(0, -dc), min(w, w - dc)
+        tr0, tr1 = max(0, dr), min(h, h + dr)
+        tc0, tc1 = max(0, dc), min(w, w + dc)
+        for _ in range(self.diag_steps):
+            shifted = torch.zeros_like(cur)
+            shifted[:, :, tr0:tr1, tc0:tc1] = cur[:, :, sr0:sr1, sc0:sc1]
+            cur = torch.maximum(cur, shifted)
+        return cur
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # 1. Exact enclosed topological holes via recurrent MaxPool2d border flood-fill
@@ -90,19 +104,33 @@ class ExactTopologicalLayer(nn.Module):
 
         # 2. Exact infinite-range cardinal visibility via torch.cummax
         ink = torch.clamp((x - 0.15) * 2.5, 0.0, 1.0)
-        dark_soft = 1.0 - ink
+        not_hole = torch.clamp(1.0 - hole, 0.0, 1.0)
+        base = (1.0 - ink) * not_hole
+
         has_l = torch.cummax(ink, dim=3).values
         has_r = torch.flip(torch.cummax(torch.flip(ink, dims=[3]), dim=3).values, dims=[3])
         has_u = torch.cummax(ink, dim=2).values
         has_d = torch.flip(torch.cummax(torch.flip(ink, dims=[2]), dim=2).values, dims=[2])
 
-        not_hole = torch.clamp(1.0 - hole, 0.0, 1.0)
-        open_l = dark_soft * not_hole * has_u * has_d * has_r * (1.0 - has_l)
-        open_r = dark_soft * not_hole * has_u * has_d * has_l * (1.0 - has_r)
-        open_t = dark_soft * not_hole * has_l * has_r * has_d * (1.0 - has_u)
-        open_b = dark_soft * not_hole * has_l * has_r * has_u * (1.0 - has_d)
+        open_l = base * has_u * has_d * has_r * (1.0 - has_l)
+        open_r = base * has_u * has_d * has_l * (1.0 - has_r)
+        open_t = base * has_l * has_r * has_d * (1.0 - has_u)
+        open_b = base * has_l * has_r * has_u * (1.0 - has_d)
 
-        return torch.cat([hole, open_l, open_r, open_t, open_b], dim=1)
+        # 3. Exact infinite-range diagonal visibility (45° & 135°)
+        has_ul = self._trace_diag(ink, 1, 1)
+        has_dr = self._trace_diag(ink, -1, -1)
+        has_ur = self._trace_diag(ink, 1, -1)
+        has_dl = self._trace_diag(ink, -1, 1)
+
+        open_ul = base * has_dr * has_ur * has_dl * (1.0 - has_ul)
+        open_dr = base * has_ul * has_ur * has_dl * (1.0 - has_dr)
+        open_ur = base * has_ul * has_dr * has_dl * (1.0 - has_ur)
+        open_dl = base * has_ul * has_dr * has_ur * (1.0 - has_dl)
+
+        return torch.cat(
+            [hole, open_l, open_r, open_t, open_b, open_ul, open_dr, open_ur, open_dl], dim=1
+        )
 
 
 class WSPMnistNet(nn.Module):
@@ -117,7 +145,7 @@ class WSPMnistNet(nn.Module):
         prototypes_per_digit: int,
         stn_prototypes_per_digit: int,
         num_orientations: int = 8,
-        num_topo_channels: int = 5,
+        num_topo_channels: int = 9,
     ) -> None:
         super().__init__()
         self.num_orientations = num_orientations
