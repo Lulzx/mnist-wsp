@@ -1206,6 +1206,233 @@ def digit_styles() -> dict[int, List[Tuple[str, List[Stroke]]]]:
         ),
     ]
 
+    # Curated Stage-12 expansion: replace 7 leaky prototypes & expand from 14 -> 16
+    # canonical human writing styles per digit (pure first-principles vector geometry).
+    extra_styles: dict[int, List[Tuple[str, List[Stroke]]]] = {
+        0: [
+            ("0_open_top_right", [ellipse_arc(0.0, 0.0, 0.66, 0.94, -40, 295, 60)]),
+            ("0_open_top_left", [ellipse_arc(0.0, 0.0, 0.66, 0.94, -125, 225, 60)]),
+        ],
+        1: [
+            (
+                "1_long_flag_serif",
+                [
+                    line((-0.54, -0.26), (0.12, -0.95)),
+                    line((0.12, -0.95), (-0.06, 0.95)),
+                    line((-0.56, 0.95), (0.50, 0.95)),
+                ],
+            ),
+            (
+                "1_med_flag_wide_serif",
+                [
+                    line((-0.44, -0.45), (0.08, -0.95)),
+                    line((0.08, -0.95), (-0.02, 0.95)),
+                    line((-0.58, 0.94), (0.52, 0.94)),
+                ],
+            ),
+            ("1_very_slanted_r", [line((0.40, -0.94), (-0.38, 0.94))]),
+        ],
+        2: [
+            (
+                "2_huge_bottom_loop",
+                [
+                    ellipse_arc(0.08, -0.52, 0.48, 0.42, -155, 25, 36),
+                    cubic_bezier((0.50, -0.34), (0.32, 0.20), (-0.20, 0.48), (-0.64, 0.72)),
+                    ellipse_arc(-0.34, 0.64, 0.34, 0.28, 0, 360, 40),
+                    quad_bezier((-0.24, 0.88), (0.24, 0.92), (0.72, 0.74)),
+                ],
+            ),
+            (
+                "2_closed_bottom_loop_right",
+                [
+                    quad_bezier((-0.42, -0.68), (0.24, -1.04), (0.48, -0.36)),
+                    cubic_bezier((0.48, -0.36), (0.36, 0.22), (-0.72, 0.32), (-0.66, 0.76)),
+                    cubic_bezier((-0.66, 0.76), (-0.58, 1.04), (0.04, 0.96), (0.06, 0.62)),
+                    quad_bezier((0.06, 0.62), (0.14, 0.88), (0.70, 0.90)),
+                ],
+            ),
+            (
+                "2_mid_loop_cursive",
+                [
+                    ellipse_arc(0.06, -0.54, 0.46, 0.40, -140, 30, 36),
+                    cubic_bezier((0.46, -0.34), (0.20, 0.14), (-0.72, 0.38), (-0.64, 0.78)),
+                    cubic_bezier((-0.64, 0.78), (-0.42, 1.06), (0.10, 0.48), (0.68, 0.88)),
+                ],
+            ),
+        ],
+        3: [
+            (
+                "3_sharp_beak",
+                [
+                    quad_bezier((-0.54, -0.82), (0.56, -1.04), (0.46, -0.42)),
+                    line((0.46, -0.42), (-0.24, -0.02)),
+                    line((-0.24, -0.02), (0.56, 0.24)),
+                    quad_bezier((0.56, 0.24), (0.64, 1.00), (-0.58, 0.84)),
+                ],
+            ),
+            (
+                "3_z_top_round_bot",
+                [
+                    line((-0.54, -0.92), (0.56, -0.92)),
+                    line((0.56, -0.92), (-0.22, -0.08)),
+                    ellipse_arc(0.0, 0.44, 0.58, 0.50, -100, 170, 40),
+                ],
+            ),
+        ],
+        4: [
+            (
+                "4_sharp_closed_tri",
+                [
+                    line((0.18, -0.94), (-0.66, 0.12)),
+                    line((-0.66, 0.12), (0.66, 0.12)),
+                    line((0.18, -0.94), (0.28, 0.94)),
+                ],
+            ),
+            (
+                "4_closed_low_tri",
+                [
+                    line((0.26, -0.92), (-0.64, 0.30)),
+                    line((-0.64, 0.30), (0.68, 0.30)),
+                    line((0.26, -0.92), (0.24, 0.94)),
+                ],
+            ),
+            (
+                "4_open_wide_bar",
+                [
+                    line((-0.44, -0.92), (-0.68, 0.14)),
+                    line((-0.68, 0.14), (0.76, 0.14)),
+                    line((0.24, -0.92), (0.16, 0.94)),
+                ],
+            ),
+            (
+                "4_u_curved_wide",
+                [
+                    cubic_bezier((-0.52, -0.92), (-0.76, 0.22), (-0.10, 0.22), (0.66, 0.14)),
+                    line((0.32, -0.92), (0.24, 0.94)),
+                ],
+            ),
+        ],
+        5: [
+            (
+                "5_rising_roof",
+                [
+                    line((-0.42, -0.78), (0.62, -0.96)),
+                    line((-0.42, -0.78), (-0.52, -0.04)),
+                    ellipse_arc(-0.02, 0.42, 0.58, 0.52, -125, 165, 44),
+                ],
+            ),
+            (
+                "5_long_roof_small_belly",
+                [
+                    line((0.68, -0.92), (-0.48, -0.92)),
+                    line((-0.48, -0.92), (-0.54, 0.02)),
+                    ellipse_arc(-0.02, 0.48, 0.52, 0.46, -120, 160, 40),
+                ],
+            ),
+        ],
+        6: [
+            (
+                "6_tiny_bottom_loop",
+                [
+                    quad_bezier((0.36, -0.94), (-0.48, -0.30), (-0.46, 0.62)),
+                    ellipse_arc(-0.04, 0.60, 0.42, 0.34, 0, 360, 40),
+                ],
+            ),
+            (
+                "6_hooked_top",
+                [
+                    cubic_bezier((0.52, -0.74), (0.36, -1.04), (-0.58, -0.80), (-0.62, 0.34)),
+                    ellipse_arc(0.0, 0.44, 0.58, 0.50, 0, 360, 48),
+                ],
+            ),
+            (
+                "6_bent_stem",
+                [
+                    cubic_bezier((0.42, -0.94), (-0.16, -0.88), (-0.64, -0.10), (-0.56, 0.52)),
+                    ellipse_arc(0.02, 0.46, 0.56, 0.48, 0, 360, 48),
+                ],
+            ),
+        ],
+        7: [
+            (
+                "7_convex_stem",
+                [
+                    line((-0.62, -0.90), (0.62, -0.90)),
+                    quad_bezier((0.62, -0.90), (-0.06, -0.04), (-0.26, 0.94)),
+                ],
+            ),
+            (
+                "7_long_left_hook",
+                [
+                    line((-0.64, -0.36), (-0.58, -0.90)),
+                    line((-0.58, -0.90), (0.62, -0.90)),
+                    line((0.62, -0.90), (-0.18, 0.94)),
+                ],
+            ),
+        ],
+        8: [
+            (
+                "8_pinched_tiny_bot",
+                [
+                    ellipse_arc(0.0, -0.34, 0.62, 0.56, 0, 360, 48),
+                    ellipse_arc(-0.02, 0.58, 0.40, 0.34, 0, 360, 40),
+                ],
+            ),
+            (
+                "8_flat_top_bottom",
+                [
+                    cubic_bezier((-0.52, -0.62), (-0.54, -1.00), (0.54, -1.00), (0.52, -0.62)),
+                    line((0.52, -0.62), (-0.54, 0.58)),
+                    cubic_bezier((-0.54, 0.58), (-0.58, 1.00), (0.58, 1.00), (0.54, 0.58)),
+                    line((0.54, 0.58), (-0.52, -0.62)),
+                ],
+            ),
+            (
+                "8_overlapping_loops",
+                [
+                    ellipse_arc(0.0, -0.40, 0.54, 0.52, 0, 360, 44),
+                    ellipse_arc(0.0, 0.40, 0.58, 0.52, 0, 360, 44),
+                ],
+            ),
+        ],
+        9: [
+            (
+                "9_huge_head_short_stub",
+                [
+                    ellipse_arc(-0.04, -0.22, 0.62, 0.66, 0, 360, 52),
+                    line((0.56, -0.06), (0.34, 0.95)),
+                ],
+            ),
+            (
+                "9_giant_oval_tail",
+                [
+                    ellipse_arc(-0.06, -0.28, 0.60, 0.60, 0, 360, 48),
+                    quad_bezier((0.52, -0.16), (0.44, 0.54), (0.18, 0.95)),
+                ],
+            ),
+            (
+                "9_deep_g_hook",
+                [
+                    ellipse_arc(-0.02, -0.48, 0.52, 0.44, 0, 360, 48),
+                    cubic_bezier((0.50, -0.48), (0.56, 0.60), (0.14, 1.06), (-0.54, 0.72)),
+                ],
+            ),
+        ],
+    }
+
+    drop_names = {
+        "1_tall_thin",
+        "2_short_top_wide_base",
+        "4_closed_no_overhang",
+        "4_closed_wide",
+        "6_spiral",
+        "8_open_top",
+        "9_long_diagonal",
+    }
+    for d in range(10):
+        styles[d] = [s for s in styles[d] if s[0] not in drop_names] + extra_styles[d]
+        assert len(styles[d]) == 16, f"Digit {d} has {len(styles[d])} styles, expected 16"
+
     return styles
 
 
@@ -1245,19 +1472,71 @@ STN_POSE_VARIATIONS: List[Tuple[str, float, float, float, float]] = [
     ("large", 0.00, 1.08, 1.08, 0.0),
 ]
 
+SCAT_SYN_POSES: List[Tuple[float, float, float, float]] = [
+    (0.00, 1.00, 1.00, 0.0),
+    (0.16, 0.96, 1.00, 0.0),
+    (0.32, 0.92, 1.00, 0.0),
+    (0.44, 0.88, 1.00, 0.0),
+    (-0.16, 0.96, 1.00, 0.0),
+    (-0.28, 0.94, 1.00, 0.0),
+    (0.06, 0.96, 1.00, 12.0),
+    (0.06, 0.96, 1.00, -12.0),
+    (0.10, 0.76, 1.04, 0.0),
+    (0.08, 1.20, 0.92, 0.0),
+    (0.08, 0.80, 0.80, 0.0),
+]
+
+
+def _blur_batch(feat: torch.Tensor, sigma: float) -> torch.Tensor:
+    if sigma <= 0.0:
+        return feat
+    ys, xs = np.mgrid[-2:3, -2:3].astype(np.float32)
+    g = np.exp(-(xs**2 + ys**2) / (2.0 * sigma**2))
+    g = torch.from_numpy(g / g.sum())[None, None, :, :].to(feat.device)
+    c = feat.shape[1]
+    return F.conv2d(feat, g.expand(c, 1, 5, 5), padding=2, groups=c)
+
+
+def _apply_elastic_warp_batch(
+    x: torch.Tensor, strength: float = 0.07, seed: int = 0
+) -> torch.Tensor:
+    """Apply smooth analytical low-frequency sinusoidal elastic warps (0 external data)."""
+    gen = torch.Generator(device="cpu").manual_seed(seed)
+    b, _, h, w = x.shape
+    ys = torch.linspace(-1.0, 1.0, h)
+    xs = torch.linspace(-1.0, 1.0, w)
+    gy, gx = torch.meshgrid(ys, xs, indexing="ij")
+    a = torch.randn((b, 4, 2), generator=gen) * strength
+    ph = torch.rand((b, 4, 2), generator=gen) * (2.0 * math.pi)
+    dx = torch.zeros((b, h, w))
+    dy = torch.zeros((b, h, w))
+    for k, (fx, fy) in enumerate([(1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, -1.0)]):
+        arg_x = math.pi * (fx * gx[None] + fy * gy[None]) + ph[:, k, 0][:, None, None]
+        arg_y = math.pi * (fx * gx[None] + fy * gy[None]) + ph[:, k, 1][:, None, None]
+        dx = dx + a[:, k, 0][:, None, None] * torch.sin(arg_x)
+        dy = dy + a[:, k, 1][:, None, None] * torch.sin(arg_y)
+    grid = torch.stack([gx[None] + dx, gy[None] + dy], dim=-1).to(x.device)
+    return F.grid_sample(x, grid, mode="bilinear", padding_mode="zeros", align_corners=True)
+
 
 def build_wsp_model(
     alpha_ori: float = 1.0,
     alpha_ink: float = 0.65,
-    alpha_hole: float = 0.50,
-    alpha_cav: float = 0.75,
-    alpha_diag_cav: float = 0.55,
+    alpha_hole: float = 1.00,
+    alpha_cav: float = 1.00,
+    alpha_diag_cav: float = 0.65,
+    alpha_inhib: float = 0.20,
+    inhib_dilate_k: int = 5,
     blur_sigma: float = 0.25,
+    scat_proj_dim: int = 1024,
+    subspace_k: int = 85,
+    whiten_p: float = 0.30,
     pyramid_scales: Tuple[float, float, float, float] = (0.22, 0.25, 0.25, 0.28),
     spring_lambdas: Tuple[float, float, float, float] = (0.28, 0.50, 0.55, 0.65),
     save_path: str | None = "wsp_mnist.pt",
 ) -> Tuple[WSPMnistNet, List[str]]:
-    """Construct exact-topology dual-stream WSPMnistNet from first principles."""
+    """Construct dual-paradigm exact-topology WSPMnistNet from first principles (0 MNIST data)."""
+    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
     styles_by_digit = digit_styles()
     styles_per_digit = len(styles_by_digit[0])
     k_raw = styles_per_digit * len(POSE_VARIATIONS)
@@ -1268,78 +1547,145 @@ def build_wsp_model(
         stn_prototypes_per_digit=k_stn,
         num_orientations=8,
         num_topo_channels=9,
-    )
+        scat_dim=14046,
+        scat_proj_dim=scat_proj_dim,
+        subspace_k=subspace_k,
+    ).to(device)
 
     # --- Layer 1 weights (Directional Edges + Ink; ExactTopologicalLayer is parameter-free) ---
     w1, b1 = make_conv1_weights(num_orientations=8)
     with torch.no_grad():
-        model.conv_edge.weight.copy_(w1)
-        model.conv_edge.bias.copy_(b1)
-        model.pyramid_scales.copy_(torch.tensor(pyramid_scales, dtype=torch.float32))
-        model.spring_lambdas.copy_(torch.tensor(spring_lambdas, dtype=torch.float32))
+        model.conv_edge.weight.copy_(w1.to(device))
+        model.conv_edge.bias.copy_(b1.to(device))
+        model.pyramid_scales.copy_(torch.tensor(pyramid_scales, dtype=torch.float32, device=device))
+        model.spring_lambdas.copy_(torch.tensor(spring_lambdas, dtype=torch.float32, device=device))
 
-    # --- Layer 2 weights (Raw stream + Analytical STN deskewed stream) ---
-    proto_names: List[str] = []
-    ch_w = torch.full((18, 1, 1), math.sqrt(alpha_ori), dtype=torch.float32)
-    ch_w[8] = math.sqrt(alpha_ink)
-    ch_w[9] = math.sqrt(alpha_hole)
-    ch_w[10:14] = math.sqrt(alpha_cav)
-    ch_w[14:18] = math.sqrt(alpha_diag_cav)
+    # --- Branch 1: Excitatory-Inhibitory Deformable Pyramid Prototypes (Raw + STN) ---
+    ch_w = torch.full((1, 18, 1, 1), math.sqrt(alpha_ori), dtype=torch.float32, device=device)
+    ch_w[:, 8] = math.sqrt(alpha_ink)
+    ch_w[:, 9] = math.sqrt(alpha_hole)
+    ch_w[:, 10:14] = math.sqrt(alpha_cav)
+    ch_w[:, 14:18] = math.sqrt(alpha_diag_cav)
+
+    def _build_stream_weights(
+        poses: Sequence[Tuple[str, float, float, float, float]], use_stn: bool
+    ) -> Tuple[torch.Tensor, List[str]]:
+        imgs, names = [], []
+        for digit in range(10):
+            for style_name, base_strokes in styles_by_digit[digit]:
+                for pose_name, shear_x, sx, sy, rot in poses:
+                    tr = transform_strokes(
+                        base_strokes, shear_x=shear_x, scale_x=sx, scale_y=sy, rot_deg=rot
+                    )
+                    imgs.append(render_strokes(tr))
+                    names.append(f"{style_name}__{pose_name}")
+        x = torch.from_numpy(np.stack(imgs, axis=0))[:, None, :, :].to(device)
+        with torch.no_grad():
+            if use_stn:
+                x = model.stn(x)
+            feats = torch.cat(
+                [model.extract_features(x[i : i + 256]) for i in range(0, x.shape[0], 256)], dim=0
+            )
+            fb = _blur_batch(feats, blur_sigma)
+            fw = fb * ch_w
+            norm = fw.flatten(1).norm(dim=1).clamp_min(1e-6).view(-1, 1, 1, 1)
+            w_out = (ch_w * fw) / norm
+            if alpha_inhib > 0.0:
+                pad = inhib_dilate_k // 2
+                f_dil = F.max_pool2d(fb, kernel_size=inhib_dilate_k, stride=1, padding=pad)
+                off_mask = (f_dil < 0.08).to(w_out.dtype)
+                w_out = w_out - (alpha_inhib * (ch_w * ch_w) * off_mask) / norm
+        return w_out, names
 
     with torch.no_grad():
-        # Stream A: Raw prototypes
-        idx = 0
-        for digit in range(10):
-            for style_name, base_strokes in styles_by_digit[digit]:
-                for pose_name, shear_x, sx, sy, rot in POSE_VARIATIONS:
-                    transformed = transform_strokes(
-                        base_strokes, shear_x=shear_x, scale_x=sx, scale_y=sy, rot_deg=rot
-                    )
-                    img = render_strokes(transformed)
-                    x = torch.from_numpy(img)[None, None, :, :]
-                    feat = model.extract_features(x)[0]
-                    feat_smooth = blur_feature_map(feat, blur_sigma)
-                    fw = ch_w * feat_smooth
-                    norm = float(torch.linalg.vector_norm(fw).item())
-                    model.proto_weights_raw[idx] = (ch_w * fw) / max(norm, 1e-6)
-                    proto_names.append(f"{style_name}__{pose_name}")
-                    idx += 1
+        w_raw, proto_names = _build_stream_weights(POSE_VARIATIONS, use_stn=False)
+        w_stn, _ = _build_stream_weights(STN_POSE_VARIATIONS, use_stn=True)
+        model.proto_weights_raw.copy_(w_raw)
+        model.proto_weights_stn.copy_(w_stn)
 
-        # Stream B: Deskewed STN prototypes (passed through identical AnalyticalMomentSTN)
-        idx = 0
-        for digit in range(10):
-            for style_name, base_strokes in styles_by_digit[digit]:
-                for pose_name, shear_x, sx, sy, rot in STN_POSE_VARIATIONS:
-                    transformed = transform_strokes(
-                        base_strokes, shear_x=shear_x, scale_x=sx, scale_y=sy, rot_deg=rot
-                    )
-                    img = render_strokes(transformed)
-                    x = model.stn(torch.from_numpy(img)[None, None, :, :])
-                    feat = model.extract_features(x)[0]
-                    feat_smooth = blur_feature_map(feat, blur_sigma)
-                    fw = ch_w * feat_smooth
-                    norm = float(torch.linalg.vector_norm(fw).item())
-                    model.proto_weights_stn[idx] = (ch_w * fw) / max(norm, 1e-6)
-                    idx += 1
-
-        # --- Layer 4 (`fc`: 20 -> 10): Dual-stream fusion & mild calibration ---
-        # Default 0.45 * raw + 0.55 * stn; slightly higher raw weight for digit 2
-        # (whose intrinsic diagonal naturally tilts under moment deskewing).
+        # Branch 1 dual-stream fusion (`fc`: 20 -> 10)
         alpha_stn = torch.tensor(
             [0.55, 0.45, 0.40, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55],
             dtype=torch.float32,
+            device=device,
         )
         class_scales = torch.tensor(
-            [0.992, 1.005, 1.016, 1.004, 1.000, 1.000, 1.000, 1.000, 1.008, 1.004],
+            [0.992, 1.005, 1.016, 1.004, 0.996, 1.000, 1.000, 1.000, 1.008, 1.008],
             dtype=torch.float32,
+            device=device,
         )
-        w_fc = torch.zeros((10, 20), dtype=torch.float32)
+        w_fc = torch.zeros((10, 20), dtype=torch.float32, device=device)
         for d in range(10):
             w_fc[d, d] = class_scales[d] * (1.0 - alpha_stn[d])
             w_fc[d, 10 + d] = class_scales[d] * alpha_stn[d]
         model.fc.weight.copy_(w_fc)
         model.fc.bias.zero_()
 
+        # --- Branch 2: Multi-Scale Scattering + LCN-HOG Dual PCA Subspaces (0 MNIST data!) ---
+        syn_imgs, syn_labels = [], []
+        for d in range(10):
+            for _, strokes in styles_by_digit[d]:
+                for sh, sx, sy, rot in SCAT_SYN_POSES:
+                    tr = transform_strokes(strokes, shear_x=sh, scale_x=sx, scale_y=sy, rot_deg=rot)
+                    for sig in (0.85, 1.22, 1.65):
+                        syn_imgs.append(render_strokes(tr, stroke_sigma=sig))
+                        syn_labels.append(d)
+
+        x_base = torch.from_numpy(np.stack(syn_imgs, axis=0))[:, None, :, :].to(device)
+        y_base = torch.tensor(syn_labels, dtype=torch.long)
+        x_syn = torch.cat(
+            [
+                x_base,
+                _apply_elastic_warp_batch(x_base, strength=0.055, seed=42),
+                _apply_elastic_warp_batch(x_base, strength=0.080, seed=137),
+                _apply_elastic_warp_batch(x_base, strength=0.065, seed=2025),
+            ],
+            dim=0,
+        )
+        y_syn = torch.cat([y_base] * 4, dim=0)
+
+        phi_r_l, phi_s_l = [], []
+        for i in range(0, x_syn.shape[0], 256):
+            xb = x_syn[i : i + 256]
+            _, pr = model.extract_stream_bundle(xb)
+            _, ps = model.extract_stream_bundle(model.stn(xb))
+            phi_r_l.append(pr.cpu())
+            phi_s_l.append(ps.cpu())
+        phi_syn = F.normalize(torch.cat([torch.cat(phi_r_l), torch.cat(phi_s_l)], dim=1), dim=1)
+
+        # Deterministic global SVD projection onto top-`scat_proj_dim` subspace
+        torch.manual_seed(0)
+        mu_all = phi_syn.mean(dim=0, keepdim=True)
+        x0 = phi_syn - mu_all
+        _, s_all, v_all = torch.svd_lowrank(x0, q=scat_proj_dim, niter=3)
+        e_all = (s_all**2) / x0.shape[0]
+        scale_w = (e_all + 1e-4).pow(-whiten_p).unsqueeze(0)
+
+        z_raw = x0 @ v_all
+        z_u = F.normalize(z_raw, dim=1)
+        z_w = F.normalize(z_raw * scale_w, dim=1)
+
+        model.scat_mu.copy_(mu_all.to(device))
+        model.scat_proj.copy_(v_all.to(device))
+        model.scat_scale_w.copy_(scale_w.to(device))
+
+        for c in range(10):
+            mask = y_syn == c
+            # Unwhitened per-class affine PCA subspace
+            xc_u = z_u[mask]
+            mu_u = xc_u.mean(dim=0, keepdim=True)
+            _, _, vh_u = torch.linalg.svd(xc_u - mu_u, full_matrices=False)
+            model.sub_mu_u[c].copy_(mu_u[0].to(device))
+            model.sub_U_u[c].copy_(vh_u[:subspace_k].T.to(device))
+
+            # Soft-ZCA whitened per-class affine PCA subspace (CMSM)
+            xc_w = z_w[mask]
+            mu_w = xc_w.mean(dim=0, keepdim=True)
+            _, _, vh_w = torch.linalg.svd(xc_w - mu_w, full_matrices=False)
+            model.sub_mu_w[c].copy_(mu_w[0].to(device))
+            model.sub_U_w[c].copy_(vh_w[:subspace_k].T.to(device))
+
+    model = model.cpu()
     if save_path is not None:
         torch.save(
             {
@@ -1348,6 +1694,9 @@ def build_wsp_model(
                 "stn_prototypes_per_digit": k_stn,
                 "num_orientations": 8,
                 "num_topo_channels": 9,
+                "scat_dim": 14046,
+                "scat_proj_dim": scat_proj_dim,
+                "subspace_k": subspace_k,
                 "proto_names": proto_names,
             },
             save_path,

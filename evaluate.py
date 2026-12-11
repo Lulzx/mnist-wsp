@@ -23,7 +23,10 @@ def load_model(checkpoint_path: str) -> tuple[WSPMnistNet, list[str]]:
         prototypes_per_digit=ckpt["prototypes_per_digit"],
         stn_prototypes_per_digit=ckpt["stn_prototypes_per_digit"],
         num_orientations=ckpt["num_orientations"],
-        num_topo_channels=ckpt.get("num_topo_channels", 5),
+        num_topo_channels=ckpt.get("num_topo_channels", 9),
+        scat_dim=ckpt.get("scat_dim", 14046),
+        scat_proj_dim=ckpt.get("scat_proj_dim", 1024),
+        subspace_k=ckpt.get("subspace_k", 85),
     )
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
@@ -35,9 +38,21 @@ def evaluate(
     split: str = "test",
     val_size: int = 2000,
     batch_size: int = 256,
+    device_name: str = "auto",
     show_diagnostics: bool = True,
 ) -> float:
+    if device_name == "auto":
+        if torch.cuda.is_available():
+            device = torch.device("cuda")
+        elif torch.backends.mps.is_available():
+            device = torch.device("mps")
+        else:
+            device = torch.device("cpu")
+    else:
+        device = torch.device(device_name)
+
     model, proto_names = load_model(checkpoint_path)
+    model = model.to(device)
 
     tfm = transforms.ToTensor()
     if split == "test":
@@ -57,13 +72,13 @@ def evaluate(
     t0 = time.time()
     with torch.no_grad():
         for x, y in loader:
-            scores_raw, scores_stn = model.prototype_scores(x)
+            x = x.to(device)
+            logits, scores_raw, _ = model.forward_all(x)
+            logits = logits.cpu()
+            scores_raw = scores_raw.cpu()
             B = x.shape[0]
             K = model.prototypes_per_digit
-            K_stn = model.stn_prototypes_per_digit
-            best_raw, best_idxs = scores_raw.view(B, 10, K).max(dim=2)
-            best_stn = scores_stn.view(B, 10, K_stn).max(dim=2).values
-            logits = model.fc(torch.cat([best_raw, best_stn], dim=1))
+            _, best_idxs = scores_raw.view(B, 10, K).max(dim=2)
             preds = logits.argmax(dim=1)
 
             for i in range(B):
@@ -81,13 +96,12 @@ def evaluate(
     correct = int(np.trace(conf))
     acc = 100.0 * correct / total
 
-    print(f"\n=== MNIST {split.upper()} Evaluation ({total} images in {elapsed:.2f}s) ===")
+    print(f"\n=== MNIST {split.upper()} Evaluation ({total} images in {elapsed:.2f}s on {device}) ===")
     print(f"Overall Accuracy: {acc:.2f}% ({correct}/{total})")
     print("\nPer-digit accuracy:")
     for d in range(10):
         row_sum = int(conf[d].sum())
         d_acc = 100.0 * conf[d, d] / max(row_sum, 1)
-        # Most common confusion for digit d
         row_copy = conf[d].copy()
         row_copy[d] = -1
         top_err_d = int(row_copy.argmax())
@@ -127,5 +141,6 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint", default="wsp_mnist.pt")
     parser.add_argument("--split", choices=["test", "val"], default="test")
     parser.add_argument("--val-size", type=int, default=2000)
+    parser.add_argument("--device", default="auto")
     args = parser.parse_args()
-    evaluate(args.checkpoint, split=args.split, val_size=args.val_size)
+    evaluate(args.checkpoint, split=args.split, val_size=args.val_size, device_name=args.device)
